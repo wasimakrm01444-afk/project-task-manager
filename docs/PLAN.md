@@ -8,7 +8,7 @@ RULES
 - Ask before changing any decision below or adding a library.
 
 STACK
-Python, FastAPI, SQLAlchemy 2, Pydantic 2, PostgreSQL, Next.js (App Router) with CSS Modules, Pytest, Docker Compose. Hosting: our Ubuntu VM on Nutanix.
+Python, FastAPI, SQLAlchemy 2, Alembic (database migrations), Pydantic 2, PostgreSQL, Next.js (App Router) with CSS Modules, Pytest, Docker Compose. Hosting: our Ubuntu VM on Nutanix.
 
 STRUCTURE
 backend/app: core, models, schemas, repositories (with BaseRepository), services, api/routes. Also backend/tests and seed.py. frontend: app, components, lib/api.js. Routes handle HTTP, services hold rules, repositories hold queries.

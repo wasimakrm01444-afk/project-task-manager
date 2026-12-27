@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Port 5432 is intentionally NOT exposed to the host or network.
+    # Only other containers on this Docker Compose network can reach "db".
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    # Temporary command for Phase 1 so the container stays up for Alembic commands.
+    # Replaced with uvicorn in Phase 3 when the FastAPI app is added.
+    command: ["sleep", "infinity"]
+
+volumes:
+  postgres_data:
