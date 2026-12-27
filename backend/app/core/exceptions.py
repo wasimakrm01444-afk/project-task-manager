@@ -12,3 +12,7 @@ class NotFoundError(AppError):
 
 class ConflictError(AppError):
     """Raised when a request conflicts with existing data (maps to HTTP 409)."""
+
+
+class BusinessValidationError(AppError):
+    """Raised when a business rule check fails (maps to HTTP 422)."""

@@ -3,7 +3,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
+from app.schemas.task import TaskResponse
 from app.services.project_service import ProjectService
+from app.services.task_service import TaskService
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
@@ -39,3 +41,8 @@ def update_project(
 def delete_project(project_id: int, db: Session = Depends(get_db)) -> Response:
     ProjectService(db).delete_project(project_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{project_id}/tasks", response_model=list[TaskResponse])
+def list_project_tasks(project_id: int, db: Session = Depends(get_db)) -> list[TaskResponse]:
+    return TaskService(db).list_tasks_by_project(project_id)

@@ -24,7 +24,7 @@ FEATURES AND RULES
 - Filter by status and employee, search title and description, sort by created date, priority or due date.
 - A new or changed due date cannot be in the past. Overdue means due before today and not Completed, using Asia/Kolkata time. Calculate it, do not store it.
 - Log task activity in the same transaction as the change, only when a value really changes.
-- Trim text, reject blanks, and return clear 404, 422 and 409 errors.
+- Trim text, reject blanks, and return clear 404, 422 and 409 errors. Task description is optional (if omitted, save empty string `""`; no DB change; if sent as `null`, return 422). Task title stays required.
 - Dashboard shows totals, status counts, overdue count and tasks per employee, including Unassigned.
 - Every screen has loading, empty and error states. No login.
 - The frontend calls /api, which Next.js rewrites to the backend (keep the /api prefix, e.g. /api/:path* -> http://backend:8000/api/:path*).
