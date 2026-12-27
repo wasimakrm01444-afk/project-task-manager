@@ -23,15 +23,15 @@ FEATURES AND RULES
 - Everything in the PDF. Add employee list and create with a simple page.
 - Filter by status and employee (including `unassigned=true`), search title and description, sort by created date, priority or due date. Both `GET /api/projects/{project_id}/tasks` and `GET /api/tasks` support these filters together.
 - A new or changed due date cannot be in the past. Overdue means due before today and not Completed, using Asia/Kolkata time. Calculate it, do not store it.
-- Log task activity in the same transaction as the change, only when a value really changes.
+- [SKIPPED] Log task activity in the same transaction as the change, only when a value really changes. (Existing `task_activities` table is kept in PostgreSQL.)
 - Trim text, reject blanks, and return clear 404, 422 and 409 errors. Task description is optional (if omitted, save empty string `""`; no DB change; if sent as `null`, return 422). Task title stays required.
 - Dashboard shows totals, status counts, overdue count and tasks per employee, including Unassigned.
 - Every screen has loading, empty and error states. No login.
 - The frontend calls /api, which Next.js rewrites to the backend (keep the /api prefix, e.g. /api/:path* -> http://backend:8000/api/:path*).
 
 PHASES
-0 Setup. 1 Database and models. 2 Seed data (safe to run twice). 3 Project and employee APIs. Then run the database and backend on the VM once, guiding me step by step. 4 Task API. 5 Search, filter, sort. 6 Activity log. 7 Dashboard and overdue. 8 Tests, including a project with no tasks. 9 Frontend, page by page. 10 Docker for all three containers. 11 Deploy to the VM. 12 README, ER diagram, API details, screenshot list, and a check of every PDF requirement.
-Only after all of that works, ask me about these extras: health check and logging, Kanban board, nightly database backup.
+0 Setup. 1 Database and models. 2 Seed data (safe to run twice). 3 Project and employee APIs. Then run the database and backend on the VM once, guiding me step by step. 4 Task API. 5 Search, filter, sort. 6 Activity log (SKIPPED — keep existing `task_activities` table). 7 Dashboard and overdue. 8 Tests, including a project with no tasks. 9 Frontend, page by page. 10 Docker for all three containers. 11 Deploy to the VM. 12 README, ER diagram, API details, screenshot list, and a check of every PDF requirement.
+Extras (SKIPPED): health check and logging, Kanban board, nightly database backup.
 
 AFTER EACH PHASE
 Explain the changes file by file, ask me 3 review questions one at a time, and give me one small change to make myself. Then wait for me to say commit.

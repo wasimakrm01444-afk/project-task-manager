@@ -34,7 +34,7 @@ I am a beginner building this job assessment one phase at a time. Follow every r
 - Include employee list and create with a simple page.
 - Filter by status and employee, search title and description, sort by created date, priority, or due date.
 - A new or changed `due_date` cannot be in the past. Overdue means due before today and not `Completed`, using `Asia/Kolkata` time. Calculate it; do not store it.
-- Log task activity in the same transaction as the change, only when a value really changes.
+- [SKIPPED] Activity logging (Phase 6) and extra features (health check/logging, Kanban board, nightly DB backup) are skipped. Keep the existing `task_activities` table as-is.
 - Trim text, reject blanks, and return clear `404`, `422`, and `409` errors.
 - Dashboard shows totals, status counts, overdue count, and tasks per employee, including `Unassigned`.
 - Every screen has loading, empty, and error states. No login.
