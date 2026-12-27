@@ -1,11 +1,35 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.models.enums import TaskStatus
+from app.repositories.task_repository import SortOrder, TaskSortBy
 from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
 from app.services.task_service import TaskService
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
+
+
+@router.get("", response_model=list[TaskResponse])
+def list_tasks(
+    project_id: int | None = None,
+    status_filter: TaskStatus | None = Query(default=None, alias="status"),
+    assigned_to: int | None = None,
+    unassigned: bool = False,
+    search: str | None = None,
+    sort_by: TaskSortBy = "created_at",
+    sort_order: SortOrder | None = None,
+    db: Session = Depends(get_db),
+) -> list[TaskResponse]:
+    return TaskService(db).list_tasks(
+        project_id=project_id,
+        status=status_filter,
+        assigned_to=assigned_to,
+        unassigned=unassigned,
+        search=search,
+        sort_by=sort_by,
+        sort_order=sort_order,
+    )
 
 
 @router.post("", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)

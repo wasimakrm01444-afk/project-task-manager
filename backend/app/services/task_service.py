@@ -4,10 +4,11 @@ from sqlalchemy.orm import Session
 
 from app.core.dates import calculate_is_overdue, get_today_ist
 from app.core.exceptions import BusinessValidationError, NotFoundError
+from app.models.enums import TaskStatus
 from app.models.task import Task
 from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.project_repository import ProjectRepository
-from app.repositories.task_repository import TaskRepository
+from app.repositories.task_repository import SortOrder, TaskRepository, TaskSortBy
 from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
 
 
@@ -47,17 +48,63 @@ class TaskService:
                 f"Due date cannot be in the past (today in Asia/Kolkata is {today})."
             )
 
+    def _validate_assignee_filter(self, assigned_to: int | None, unassigned: bool) -> None:
+        if assigned_to is not None and unassigned:
+            raise BusinessValidationError(
+                "Cannot filter by both assigned_to and unassigned=true."
+            )
+
     def _get_task_or_404(self, task_id: int) -> Task:
         task = self.repo.get_by_id(task_id)
         if task is None:
             raise NotFoundError(f"Task with id {task_id} not found.")
         return task
 
-    def list_tasks_by_project(self, project_id: int) -> list[TaskResponse]:
-        self._ensure_project_exists(project_id)
+    def list_tasks(
+        self,
+        *,
+        project_id: int | None = None,
+        status: TaskStatus | None = None,
+        assigned_to: int | None = None,
+        unassigned: bool = False,
+        search: str | None = None,
+        sort_by: TaskSortBy = "created_at",
+        sort_order: SortOrder | None = None,
+    ) -> list[TaskResponse]:
+        self._validate_assignee_filter(assigned_to, unassigned)
         today = get_today_ist()
-        tasks = self.repo.list_by_project(project_id)
+        tasks = self.repo.list_filtered(
+            project_id=project_id,
+            status=status,
+            assigned_to=assigned_to,
+            unassigned=unassigned,
+            search=search,
+            sort_by=sort_by,
+            sort_order=sort_order,
+        )
         return [self._to_response(task, today=today) for task in tasks]
+
+    def list_tasks_by_project(
+        self,
+        project_id: int,
+        *,
+        status: TaskStatus | None = None,
+        assigned_to: int | None = None,
+        unassigned: bool = False,
+        search: str | None = None,
+        sort_by: TaskSortBy = "created_at",
+        sort_order: SortOrder | None = None,
+    ) -> list[TaskResponse]:
+        self._ensure_project_exists(project_id)
+        return self.list_tasks(
+            project_id=project_id,
+            status=status,
+            assigned_to=assigned_to,
+            unassigned=unassigned,
+            search=search,
+            sort_by=sort_by,
+            sort_order=sort_order,
+        )
 
     def get_task(self, task_id: int) -> TaskResponse:
         task = self._get_task_or_404(task_id)

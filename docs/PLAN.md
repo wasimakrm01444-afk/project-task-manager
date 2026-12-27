@@ -21,7 +21,7 @@ DATABASE
 
 FEATURES AND RULES
 - Everything in the PDF. Add employee list and create with a simple page.
-- Filter by status and employee, search title and description, sort by created date, priority or due date.
+- Filter by status and employee (including `unassigned=true`), search title and description, sort by created date, priority or due date. Both `GET /api/projects/{project_id}/tasks` and `GET /api/tasks` support these filters together.
 - A new or changed due date cannot be in the past. Overdue means due before today and not Completed, using Asia/Kolkata time. Calculate it, do not store it.
 - Log task activity in the same transaction as the change, only when a value really changes.
 - Trim text, reject blanks, and return clear 404, 422 and 409 errors. Task description is optional (if omitted, save empty string `""`; no DB change; if sent as `null`, return 422). Task title stays required.

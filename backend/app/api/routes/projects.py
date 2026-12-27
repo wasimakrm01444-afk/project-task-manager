@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.models.enums import TaskStatus
+from app.repositories.task_repository import SortOrder, TaskSortBy
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
 from app.schemas.task import TaskResponse
 from app.services.project_service import ProjectService
@@ -44,5 +46,22 @@ def delete_project(project_id: int, db: Session = Depends(get_db)) -> Response:
 
 
 @router.get("/{project_id}/tasks", response_model=list[TaskResponse])
-def list_project_tasks(project_id: int, db: Session = Depends(get_db)) -> list[TaskResponse]:
-    return TaskService(db).list_tasks_by_project(project_id)
+def list_project_tasks(
+    project_id: int,
+    status_filter: TaskStatus | None = Query(default=None, alias="status"),
+    assigned_to: int | None = None,
+    unassigned: bool = False,
+    search: str | None = None,
+    sort_by: TaskSortBy = "created_at",
+    sort_order: SortOrder | None = None,
+    db: Session = Depends(get_db),
+) -> list[TaskResponse]:
+    return TaskService(db).list_tasks_by_project(
+        project_id,
+        status=status_filter,
+        assigned_to=assigned_to,
+        unassigned=unassigned,
+        search=search,
+        sort_by=sort_by,
+        sort_order=sort_order,
+    )
