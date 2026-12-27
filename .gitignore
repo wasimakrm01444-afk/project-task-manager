@@ -1,0 +1,27 @@
+# Environment variables (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Node / Next.js
+node_modules/
+.next/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Logs and backups
+logs/
+*.log
+backups/
+
+# Assessment PDF (kept locally only)
+docs/assignment.pdf
+
+# OS files
+.DS_Store
+Thumbs.db
