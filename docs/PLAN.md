@@ -27,7 +27,7 @@ FEATURES AND RULES
 - Trim text, reject blanks, and return clear 404, 422 and 409 errors.
 - Dashboard shows totals, status counts, overdue count and tasks per employee, including Unassigned.
 - Every screen has loading, empty and error states. No login.
-- The frontend calls /api, which Next.js rewrites to the backend.
+- The frontend calls /api, which Next.js rewrites to the backend (keep the /api prefix, e.g. /api/:path* -> http://backend:8000/api/:path*).
 
 PHASES
 0 Setup. 1 Database and models. 2 Seed data (safe to run twice). 3 Project and employee APIs. Then run the database and backend on the VM once, guiding me step by step. 4 Task API. 5 Search, filter, sort. 6 Activity log. 7 Dashboard and overdue. 8 Tests, including a project with no tasks. 9 Frontend, page by page. 10 Docker for all three containers. 11 Deploy to the VM. 12 README, ER diagram, API details, screenshot list, and a check of every PDF requirement.

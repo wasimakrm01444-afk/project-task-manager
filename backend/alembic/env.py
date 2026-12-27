@@ -12,8 +12,9 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Read the database URL from environment settings instead of alembic.ini.
-database_url = get_settings().get_database_url().replace("%", "%%")
+# Allow tests to pass an isolated test database URL; otherwise read from settings.
+raw_url = config.attributes.get("database_url") or get_settings().get_database_url()
+database_url = raw_url.replace("%", "%%")
 config.set_main_option("sqlalchemy.url", database_url)
 
 target_metadata = Base.metadata

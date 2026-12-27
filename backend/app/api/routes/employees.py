@@ -1,0 +1,26 @@
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.schemas.employee import EmployeeCreate, EmployeeResponse
+from app.services.employee_service import EmployeeService
+
+router = APIRouter(prefix="/employees", tags=["Employees"])
+
+
+@router.get("", response_model=list[EmployeeResponse])
+def list_employees(db: Session = Depends(get_db)) -> list[EmployeeResponse]:
+    return EmployeeService(db).list_employees()
+
+
+@router.get("/{employee_id}", response_model=EmployeeResponse)
+def get_employee(employee_id: int, db: Session = Depends(get_db)) -> EmployeeResponse:
+    return EmployeeService(db).get_employee(employee_id)
+
+
+@router.post("", response_model=EmployeeResponse, status_code=status.HTTP_201_CREATED)
+def create_employee(
+    payload: EmployeeCreate,
+    db: Session = Depends(get_db),
+) -> EmployeeResponse:
+    return EmployeeService(db).create_employee(payload)

@@ -24,9 +24,11 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app
-    # Temporary command for Phase 1 so the container stays up for Alembic commands.
-    # Replaced with uvicorn in Phase 3 when the FastAPI app is added.
-    command: ["sleep", "infinity"]
+    ports:
+      # Localhost-only binding for development API testing.
+      # The database port (5432) stays unexposed.
+      - "127.0.0.1:8000:8000"
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
 volumes:
   postgres_data:

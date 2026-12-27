@@ -1,0 +1,53 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def _trim_required(value: object, field_name: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{field_name} must be text.")
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(f"{field_name} cannot be blank.")
+    return cleaned
+
+
+class ProjectCreate(BaseModel):
+    name: str = Field(max_length=150)
+    description: str
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def validate_name(cls, value: object) -> str:
+        return _trim_required(value, "Name")
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def validate_description(cls, value: object) -> str:
+        return _trim_required(value, "Description")
+
+
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=150)
+    description: str | None = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def validate_name(cls, value: object) -> str:
+        # Explicit null is rejected because projects.name is NOT NULL.
+        return _trim_required(value, "Name")
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def validate_description(cls, value: object) -> str:
+        return _trim_required(value, "Description")
+
+
+class ProjectResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    description: str
+    created_at: datetime
+    updated_at: datetime

@@ -1,0 +1,107 @@
+import os
+from collections.abc import Generator
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.main import app
+
+
+def _build_test_database_url() -> tuple[str, str, str]:
+    """Build an isolated test database URL and guarantee it is not the main DB."""
+    main_url = make_url(get_settings().get_database_url())
+    main_db_name = main_url.database or ""
+
+    override_url = os.getenv("TEST_DATABASE_URL")
+    if override_url:
+        test_url = make_url(override_url)
+    else:
+        test_url = main_url.set(database=f"{main_db_name}_test")
+
+    test_db_name = test_url.database or ""
+    if not test_db_name.endswith("_test"):
+        raise RuntimeError(
+            f"Safety check failed: test database '{test_db_name}' must end with '_test'."
+        )
+    if test_db_name == main_db_name:
+        raise RuntimeError(
+            "Safety check failed: tests cannot run against the main database."
+        )
+
+    admin_url = test_url.set(database="postgres")
+    return (
+        test_url.render_as_string(hide_password=False),
+        admin_url.render_as_string(hide_password=False),
+        test_db_name,
+    )
+
+
+def _ensure_test_database_exists(admin_url: str, test_db_name: str) -> None:
+    admin_engine = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    try:
+        with admin_engine.connect() as conn:
+            exists = conn.execute(
+                text("SELECT 1 FROM pg_database WHERE datname = :db_name"),
+                {"db_name": test_db_name},
+            ).scalar()
+            if not exists:
+                # Database name is validated to end with '_test' above.
+                conn.execute(text(f'CREATE DATABASE "{test_db_name}"'))
+    finally:
+        admin_engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def test_engine():
+    test_url, admin_url, test_db_name = _build_test_database_url()
+    _ensure_test_database_exists(admin_url, test_db_name)
+
+    # Apply the real Alembic migrations to the test database.
+    alembic_ini = Path(__file__).resolve().parent.parent / "alembic.ini"
+    alembic_cfg = Config(str(alembic_ini))
+    alembic_cfg.attributes["database_url"] = test_url
+    command.upgrade(alembic_cfg, "head")
+
+    engine = create_engine(test_url, pool_pre_ping=True)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture()
+def db_session(test_engine) -> Generator[Session, None, None]:
+    # Clean all rows in the test DB before every test so each test starts fresh.
+    with test_engine.begin() as conn:
+        conn.execute(
+            text(
+                "TRUNCATE TABLE task_activities, tasks, projects, employees "
+                "RESTART IDENTITY CASCADE"
+            )
+        )
+
+    TestingSessionLocal = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+@pytest.fixture()
+def client(db_session: Session) -> Generator[TestClient, None, None]:
+    def override_get_db() -> Generator[Session, None, None]:
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
