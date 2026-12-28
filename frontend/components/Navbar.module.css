@@ -1,13 +1,14 @@
 .header {
-  background: #ffffff;
-  border-bottom: 1px solid #d8dde3;
+  background: #14213d;
+  border-bottom: 3px solid #2563eb;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
 }
 
 .inner {
-  max-width: 1080px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 16px;
-  min-height: 54px;
+  padding: 10px 20px;
+  min-height: 58px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -15,39 +16,99 @@
   gap: 12px;
 }
 
+.left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
 .brand {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1f2937;
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
   text-decoration: none;
+  letter-spacing: 0.01em;
 }
 
 .brand:hover {
   text-decoration: none;
-  color: #2563eb;
+  color: #bfdbfe;
 }
 
 .nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .link {
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 4px;
-  color: #4b5563;
+  color: #e2e8f0;
   font-weight: 500;
   text-decoration: none;
 }
 
 .link:hover {
-  background: #f0f2f5;
-  color: #1f2937;
+  background: #243b5e;
+  color: #ffffff;
   text-decoration: none;
 }
 
 .active {
-  background: #eff6ff;
-  color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.active:hover {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.userArea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.userName {
+  font-size: 13px;
+  color: #e2e8f0;
+  font-weight: 500;
+  padding-right: 4px;
+}
+
+.userArea :global(.btn) {
+  background: transparent;
+  color: #ffffff;
+  border-color: #64748b;
+}
+
+.userArea :global(.btn:hover:not(:disabled)) {
+  background: #243b5e;
+  border-color: #94a3b8;
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .inner {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .left {
+    width: 100%;
+    gap: 10px;
+  }
+
+  .userArea {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid #243b5e;
+  }
 }

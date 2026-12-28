@@ -19,32 +19,39 @@ def _create_project(client: TestClient, name: str = "Demo Project") -> dict:
 def _create_employee(
     client: TestClient,
     name: str = "Aarav Sharma",
+    username: str = "aarav",
     email: str = "aarav@example.com",
 ) -> dict:
     resp = client.post(
         "/api/employees",
-        json={"name": name, "email": email, "role": "Developer"},
+        json={
+            "name": name,
+            "username": username,
+            "email": email,
+            "role": "Developer",
+            "password": "Password123",
+        },
     )
     assert resp.status_code == 201
     return resp.json()
 
 
-def test_list_tasks_for_empty_and_missing_project(client: TestClient) -> None:
-    project = _create_project(client, name="Empty Project")
+def test_list_tasks_for_empty_and_missing_project(auth_client: TestClient) -> None:
+    project = _create_project(auth_client, name="Empty Project")
 
-    empty_resp = client.get(f"/api/projects/{project['id']}/tasks")
+    empty_resp = auth_client.get(f"/api/projects/{project['id']}/tasks")
     assert empty_resp.status_code == 200
     assert empty_resp.json() == []
 
-    missing_resp = client.get("/api/projects/9999/tasks")
+    missing_resp = auth_client.get("/api/projects/9999/tasks")
     assert missing_resp.status_code == 404
     assert missing_resp.json() == {"detail": "Project with id 9999 not found."}
 
 
-def test_create_task_without_description_uses_empty_string(client: TestClient) -> None:
-    project = _create_project(client)
+def test_create_task_without_description_uses_empty_string(auth_client: TestClient) -> None:
+    project = _create_project(auth_client)
 
-    resp = client.post(
+    resp = auth_client.post(
         "/api/tasks",
         json={"project_id": project["id"], "title": "  Quick task  "},
     )
@@ -59,12 +66,12 @@ def test_create_task_without_description_uses_empty_string(client: TestClient) -
     assert data["is_overdue"] is False
 
 
-def test_create_list_get_and_delete_task(client: TestClient) -> None:
-    project = _create_project(client)
-    employee = _create_employee(client)
+def test_create_list_get_and_delete_task(auth_client: TestClient) -> None:
+    project = _create_project(auth_client)
+    employee = _create_employee(auth_client)
     today = get_today_ist()
 
-    create_resp = client.post(
+    create_resp = auth_client.post(
         "/api/tasks",
         json={
             "project_id": project["id"],
@@ -86,63 +93,63 @@ def test_create_list_get_and_delete_task(client: TestClient) -> None:
     assert task["due_date"] == today.isoformat()
     assert task["is_overdue"] is False
 
-    list_resp = client.get(f"/api/projects/{project['id']}/tasks")
+    list_resp = auth_client.get(f"/api/projects/{project['id']}/tasks")
     assert list_resp.status_code == 200
     assert len(list_resp.json()) == 1
 
-    get_resp = client.get(f"/api/tasks/{task_id}")
+    get_resp = auth_client.get(f"/api/tasks/{task_id}")
     assert get_resp.status_code == 200
     assert get_resp.json()["id"] == task_id
 
-    delete_resp = client.delete(f"/api/tasks/{task_id}")
+    delete_resp = auth_client.delete(f"/api/tasks/{task_id}")
     assert delete_resp.status_code == 204
 
-    after_delete = client.get(f"/api/tasks/{task_id}")
+    after_delete = auth_client.get(f"/api/tasks/{task_id}")
     assert after_delete.status_code == 404
     assert after_delete.json() == {"detail": f"Task with id {task_id} not found."}
 
 
-def test_create_task_errors(client: TestClient) -> None:
-    project = _create_project(client)
+def test_create_task_errors(auth_client: TestClient) -> None:
+    project = _create_project(auth_client)
     yesterday = (get_today_ist() - timedelta(days=1)).isoformat()
 
-    missing_project = client.post(
+    missing_project = auth_client.post(
         "/api/tasks",
         json={"project_id": 9999, "title": "Orphan task"},
     )
     assert missing_project.status_code == 404
 
-    missing_employee = client.post(
+    missing_employee = auth_client.post(
         "/api/tasks",
         json={"project_id": project["id"], "assigned_to": 9999, "title": "Bad assignee"},
     )
     assert missing_employee.status_code == 404
 
-    blank_title = client.post(
+    blank_title = auth_client.post(
         "/api/tasks",
         json={"project_id": project["id"], "title": "   "},
     )
     assert blank_title.status_code == 422
 
-    null_description = client.post(
+    null_description = auth_client.post(
         "/api/tasks",
         json={"project_id": project["id"], "title": "Valid", "description": None},
     )
     assert null_description.status_code == 422
 
-    bad_status = client.post(
+    bad_status = auth_client.post(
         "/api/tasks",
         json={"project_id": project["id"], "title": "Valid", "status": "Done"},
     )
     assert bad_status.status_code == 422
 
-    bad_priority = client.post(
+    bad_priority = auth_client.post(
         "/api/tasks",
         json={"project_id": project["id"], "title": "Valid", "priority": "Urgent"},
     )
     assert bad_priority.status_code == 422
 
-    past_due = client.post(
+    past_due = auth_client.post(
         "/api/tasks",
         json={"project_id": project["id"], "title": "Late", "due_date": yesterday},
     )
@@ -150,12 +157,12 @@ def test_create_task_errors(client: TestClient) -> None:
     assert "past" in past_due.json()["detail"].lower()
 
 
-def test_partial_update_status_and_assignment(client: TestClient) -> None:
-    project = _create_project(client)
-    emp1 = _create_employee(client, name="One", email="one@example.com")
-    emp2 = _create_employee(client, name="Two", email="two@example.com")
+def test_partial_update_status_and_assignment(auth_client: TestClient) -> None:
+    project = _create_project(auth_client)
+    emp1 = _create_employee(auth_client, name="One", username="one", email="one@example.com")
+    emp2 = _create_employee(auth_client, name="Two", username="two", email="two@example.com")
 
-    created = client.post(
+    created = auth_client.post(
         "/api/tasks",
         json={
             "project_id": project["id"],
@@ -166,8 +173,7 @@ def test_partial_update_status_and_assignment(client: TestClient) -> None:
     ).json()
     task_id = created["id"]
 
-    # Assign and move to In Progress; omitted fields stay unchanged.
-    resp1 = client.patch(
+    resp1 = auth_client.patch(
         f"/api/tasks/{task_id}",
         json={"assigned_to": emp1["id"], "status": "In Progress"},
     )
@@ -178,21 +184,17 @@ def test_partial_update_status_and_assignment(client: TestClient) -> None:
     assert resp1.json()["description"] == "Keep this description"
     assert resp1.json()["priority"] == "High"
 
-    # Reassign to emp2.
-    resp2 = client.patch(f"/api/tasks/{task_id}", json={"assigned_to": emp2["id"]})
+    resp2 = auth_client.patch(f"/api/tasks/{task_id}", json={"assigned_to": emp2["id"]})
     assert resp2.status_code == 200
     assert resp2.json()["assigned_to"] == emp2["id"]
 
-    # Unassign with explicit null.
-    resp3 = client.patch(f"/api/tasks/{task_id}", json={"assigned_to": None})
+    resp3 = auth_client.patch(f"/api/tasks/{task_id}", json={"assigned_to": None})
     assert resp3.status_code == 200
     assert resp3.json()["assigned_to"] is None
 
-    # Assigning to missing employee fails with 404.
-    missing_emp = client.patch(f"/api/tasks/{task_id}", json={"assigned_to": 9999})
+    missing_emp = auth_client.patch(f"/api/tasks/{task_id}", json={"assigned_to": 9999})
     assert missing_emp.status_code == 404
 
-    # Explicit null on description, status, priority, or title returns 422.
     for bad_payload in (
         {"title": None},
         {"title": "   "},
@@ -200,17 +202,16 @@ def test_partial_update_status_and_assignment(client: TestClient) -> None:
         {"status": None},
         {"priority": None},
     ):
-        bad_resp = client.patch(f"/api/tasks/{task_id}", json=bad_payload)
+        bad_resp = auth_client.patch(f"/api/tasks/{task_id}", json=bad_payload)
         assert bad_resp.status_code == 422
 
 
-def test_overdue_and_due_date_rules(client: TestClient, db_session: Session) -> None:
-    project = _create_project(client)
+def test_overdue_and_due_date_rules(auth_client: TestClient, db_session: Session) -> None:
+    project = _create_project(auth_client)
     today = get_today_ist()
     yesterday = today - timedelta(days=1)
     two_days_ago = today - timedelta(days=2)
 
-    # Insert an already overdue task directly in the test DB.
     overdue_task = Task(
         project_id=project["id"],
         title="Already Overdue",
@@ -223,8 +224,7 @@ def test_overdue_and_due_date_rules(client: TestClient, db_session: Session) -> 
     db_session.commit()
     db_session.refresh(overdue_task)
 
-    # Editing without changing due_date succeeds and keeps is_overdue=True.
-    edit_resp = client.patch(
+    edit_resp = auth_client.patch(
         f"/api/tasks/{overdue_task.id}",
         json={"title": "Already Overdue (Updated)"},
     )
@@ -232,30 +232,26 @@ def test_overdue_and_due_date_rules(client: TestClient, db_session: Session) -> 
     assert edit_resp.json()["is_overdue"] is True
     assert edit_resp.json()["due_date"] == two_days_ago.isoformat()
 
-    # Sending the exact same past due_date also succeeds.
-    same_date_resp = client.patch(
+    same_date_resp = auth_client.patch(
         f"/api/tasks/{overdue_task.id}",
         json={"due_date": two_days_ago.isoformat()},
     )
     assert same_date_resp.status_code == 200
 
-    # Changing due_date to a different past date fails with 422.
-    change_to_past = client.patch(
+    change_to_past = auth_client.patch(
         f"/api/tasks/{overdue_task.id}",
         json={"due_date": yesterday.isoformat()},
     )
     assert change_to_past.status_code == 422
 
-    # Completing an overdue task clears is_overdue.
-    complete_resp = client.patch(
+    complete_resp = auth_client.patch(
         f"/api/tasks/{overdue_task.id}",
         json={"status": "Completed"},
     )
     assert complete_resp.status_code == 200
     assert complete_resp.json()["is_overdue"] is False
 
-    # Re-opening and clearing due_date with null also yields is_overdue=False.
-    clear_resp = client.patch(
+    clear_resp = auth_client.patch(
         f"/api/tasks/{overdue_task.id}",
         json={"status": "Todo", "due_date": None},
     )
@@ -265,13 +261,18 @@ def test_overdue_and_due_date_rules(client: TestClient, db_session: Session) -> 
 
 
 def test_project_cascade_delete_and_employee_set_null(
-    client: TestClient,
+    auth_client: TestClient,
     db_session: Session,
 ) -> None:
-    project = _create_project(client, name="Cascade Project")
-    employee = _create_employee(client, name="Temp Worker", email="temp@example.com")
+    project = _create_project(auth_client, name="Cascade Project")
+    employee = _create_employee(
+        auth_client,
+        name="Temp Worker",
+        username="tempworker",
+        email="temp@example.com",
+    )
 
-    task = client.post(
+    task = auth_client.post(
         "/api/tasks",
         json={
             "project_id": project["id"],
@@ -281,22 +282,20 @@ def test_project_cascade_delete_and_employee_set_null(
     ).json()
     task_id = task["id"]
 
-    # Deleting employee sets tasks.assigned_to to NULL instead of deleting the task.
     db_emp = db_session.get(Employee, employee["id"])
     db_session.delete(db_emp)
     db_session.commit()
 
-    after_emp_delete = client.get(f"/api/tasks/{task_id}")
+    after_emp_delete = auth_client.get(f"/api/tasks/{task_id}")
     assert after_emp_delete.status_code == 200
     assert after_emp_delete.json()["assigned_to"] is None
 
-    # Deleting project cascades and deletes the task too.
-    del_project = client.delete(f"/api/projects/{project['id']}")
+    del_project = auth_client.delete(f"/api/projects/{project['id']}")
     assert del_project.status_code == 204
-    assert client.get(f"/api/tasks/{task_id}").status_code == 404
+    assert auth_client.get(f"/api/tasks/{task_id}").status_code == 404
 
 
-def test_task_not_found_on_update_and_delete(client: TestClient) -> None:
-    assert client.get("/api/tasks/9999").status_code == 404
-    assert client.patch("/api/tasks/9999", json={"title": "Nope"}).status_code == 404
-    assert client.delete("/api/tasks/9999").status_code == 404
+def test_task_not_found_on_update_and_delete(auth_client: TestClient) -> None:
+    assert auth_client.get("/api/tasks/9999").status_code == 404
+    assert auth_client.patch("/api/tasks/9999", json={"title": "Nope"}).status_code == 404
+    assert auth_client.delete("/api/tasks/9999").status_code == 404

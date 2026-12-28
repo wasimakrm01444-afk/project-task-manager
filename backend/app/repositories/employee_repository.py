@@ -13,6 +13,10 @@ class EmployeeRepository(BaseRepository[Employee]):
         stmt = select(Employee).where(func.lower(Employee.email) == email.lower())
         return self.db.scalar(stmt)
 
+    def get_by_username(self, username: str) -> Employee | None:
+        stmt = select(Employee).where(func.lower(Employee.username) == username.lower())
+        return self.db.scalar(stmt)
+
     def list_all(self) -> list[Employee]:
         stmt = select(Employee).order_by(Employee.id.asc())
         return list(self.db.scalars(stmt).all())

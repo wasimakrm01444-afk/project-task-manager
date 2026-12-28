@@ -20,9 +20,14 @@ function formatApiError(data, status) {
 }
 
 export async function apiRequest(path, options = {}) {
-  const { method = "GET", body } = options;
+  const { method = "GET", body, redirectOn401 = true } = options;
   const headers = {};
-  const fetchOptions = { method, headers, cache: "no-store" };
+  const fetchOptions = {
+    method,
+    headers,
+    cache: "no-store",
+    credentials: "include",
+  };
 
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -42,7 +47,18 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(formatApiError(data, response.status));
+    if (
+      response.status === 401 &&
+      redirectOn401 &&
+      typeof window !== "undefined" &&
+      !path.startsWith("/auth/login") &&
+      window.location.pathname !== "/login"
+    ) {
+      window.location.assign("/login");
+    }
+    const err = new Error(formatApiError(data, response.status));
+    err.status = response.status;
+    throw err;
   }
 
   return data;

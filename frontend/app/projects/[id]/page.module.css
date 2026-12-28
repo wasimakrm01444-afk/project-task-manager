@@ -1,10 +1,12 @@
 .backLink {
   margin: 0 0 12px;
   font-size: 13px;
+  font-weight: 600;
 }
 
 .projectCard {
-  margin-bottom: 20px;
+  margin-bottom: 22px;
+  border-left: 5px solid #2563eb;
 }
 
 .projectHeader {
@@ -12,18 +14,19 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
+  gap: 16px;
 }
 
 .projectDesc {
   margin: 6px 0 0;
-  color: #4b5563;
+  color: #334155;
+  max-width: 760px;
 }
 
 .meta {
   margin: 8px 0 0;
   font-size: 12px;
-  color: #5f6b7a;
+  color: #475569;
 }
 
 .headerActions {
@@ -47,20 +50,23 @@
 
 .taskFormCard {
   margin-bottom: 16px;
+  border-left: 4px solid #2563eb;
 }
 
 .taskFormGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0 12px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0 16px;
 }
 
 .filterBar {
   margin-bottom: 16px;
+  padding: 16px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
   align-items: end;
+  background: #f8fafc;
 }
 
 .filterGroup {
@@ -71,8 +77,10 @@
 
 .filterGroup label {
   font-size: 12px;
-  font-weight: 600;
-  color: #5f6b7a;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #475569;
 }
 
 .clearWrap {
@@ -81,37 +89,37 @@
 }
 
 .taskTable {
-  min-width: 760px;
+  min-width: 780px;
 }
 
 .taskTitle {
   font-weight: 600;
-  color: #1f2937;
+  color: #0f172a;
 }
 
 .taskDesc {
-  margin-top: 2px;
+  margin-top: 3px;
   font-size: 13px;
-  color: #5f6b7a;
+  color: #475569;
 }
 
 .inlineSelect {
-  min-width: 128px;
-  padding: 5px 8px;
+  min-width: 132px;
+  padding: 6px 8px;
   font-size: 13px;
 }
 
 .dueCol {
   white-space: nowrap;
-  color: #374151;
+  color: #1e293b;
 }
 
 .overdueWrap {
-  margin-top: 4px;
+  margin-top: 5px;
 }
 
 .actionsCol {
-  width: 130px;
+  width: 136px;
   white-space: nowrap;
 }
 

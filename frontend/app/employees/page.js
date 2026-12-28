@@ -11,8 +11,10 @@ export default function EmployeesPage() {
   const [error, setError] = useState("");
 
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
+  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -41,12 +43,20 @@ export default function EmployeesPage() {
       setFormError("Name cannot be blank.");
       return;
     }
+    if (!username.trim()) {
+      setFormError("Username cannot be blank.");
+      return;
+    }
     if (!email.trim()) {
       setFormError("Email cannot be blank.");
       return;
     }
     if (!role.trim()) {
       setFormError("Role cannot be blank.");
+      return;
+    }
+    if (password.length < 8) {
+      setFormError("Password must be at least 8 characters long.");
       return;
     }
 
@@ -56,13 +66,17 @@ export default function EmployeesPage() {
         method: "POST",
         body: {
           name: name.trim(),
+          username: username.trim(),
           email: email.trim(),
           role: role.trim(),
+          password,
         },
       });
       setName("");
+      setUsername("");
       setEmail("");
       setRole("");
+      setPassword("");
       await loadEmployees();
     } catch (err) {
       setFormError(err.message || "Could not add employee.");
@@ -76,7 +90,7 @@ export default function EmployeesPage() {
       <div className="pageHeader">
         <div>
           <h1 className="pageTitle">Employees</h1>
-          <p className="pageSubtitle">Add team members so tasks can be assigned to them.</p>
+          <p className="pageSubtitle">Add team members so they can sign in and be assigned tasks.</p>
         </div>
       </div>
 
@@ -95,6 +109,18 @@ export default function EmployeesPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Ananya Rao"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="emp-username">Username</label>
+              <input
+                id="emp-username"
+                type="text"
+                className="input"
+                maxLength={60}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="e.g. ananya"
               />
             </div>
             <div className="field">
@@ -119,6 +145,18 @@ export default function EmployeesPage() {
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
                 placeholder="e.g. Backend Developer"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="emp-password">Password (min 8 characters)</label>
+              <input
+                id="emp-password"
+                type="password"
+                className="input"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 8 characters"
               />
             </div>
           </div>
@@ -151,6 +189,7 @@ export default function EmployeesPage() {
             <thead>
               <tr>
                 <th>Name</th>
+                <th>Username</th>
                 <th>Email</th>
                 <th>Role</th>
                 <th className={styles.dateCol}>Added</th>
@@ -160,6 +199,7 @@ export default function EmployeesPage() {
               {employees.map((emp) => (
                 <tr key={emp.id}>
                   <td className={styles.empName}>{emp.name}</td>
+                  <td>{emp.username}</td>
                   <td>{emp.email}</td>
                   <td>{emp.role}</td>
                   <td className={styles.dateCol}>{formatDate(emp.created_at)}</td>

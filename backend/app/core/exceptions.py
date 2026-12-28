@@ -6,6 +6,10 @@ class AppError(Exception):
         super().__init__(message)
 
 
+class UnauthorizedError(AppError):
+    """Raised when authentication fails or is missing (maps to HTTP 401)."""
+
+
 class NotFoundError(AppError):
     """Raised when a requested record does not exist (maps to HTTP 404)."""
 

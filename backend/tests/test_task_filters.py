@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.dates import get_today_ist
+from app.core.security import hash_password
 from app.models import Employee, Project, Task, TaskPriority, TaskStatus
 
 
@@ -11,8 +12,21 @@ def _seed_filter_data(db_session: Session) -> tuple[Project, Project, Employee, 
     """Insert predictable data directly into the test database for filter/sort tests."""
     p1 = Project(name="Alpha", description="First project")
     p2 = Project(name="Empty Beta", description="No tasks here")
-    e1 = Employee(name="Aarav", email="aarav@example.com", role="Backend")
-    e2 = Employee(name="Priya", email="priya@example.com", role="Frontend")
+    pw_hash = hash_password("Password123")
+    e1 = Employee(
+        name="Aarav",
+        username="aarav",
+        email="aarav@example.com",
+        role="Backend",
+        password_hash=pw_hash,
+    )
+    e2 = Employee(
+        name="Priya",
+        username="priya",
+        email="priya@example.com",
+        role="Frontend",
+        password_hash=pw_hash,
+    )
     db_session.add_all([p1, p2, e1, e2])
     db_session.flush()
 
@@ -67,28 +81,24 @@ def _seed_filter_data(db_session: Session) -> tuple[Project, Project, Employee, 
 
 
 def test_filter_by_status_and_employee_and_unassigned(
-    client: TestClient,
+    auth_client: TestClient,
     db_session: Session,
 ) -> None:
     p1, p2, e1, _e2 = _seed_filter_data(db_session)
 
-    # Filter by status
-    in_progress = client.get("/api/tasks", params={"status": "In Progress"})
+    in_progress = auth_client.get("/api/tasks", params={"status": "In Progress"})
     assert in_progress.status_code == 200
     assert {t["title"] for t in in_progress.json()} == {"Design banner", "Build navbar"}
 
-    # Filter by assigned employee
-    aarav_tasks = client.get(f"/api/projects/{p1.id}/tasks", params={"assigned_to": e1.id})
+    aarav_tasks = auth_client.get(f"/api/projects/{p1.id}/tasks", params={"assigned_to": e1.id})
     assert aarav_tasks.status_code == 200
     assert {t["title"] for t in aarav_tasks.json()} == {"Fix API retry", "Design banner"}
 
-    # Filter unassigned tasks
-    unassigned = client.get("/api/tasks", params={"unassigned": True})
+    unassigned = auth_client.get("/api/tasks", params={"unassigned": True})
     assert unassigned.status_code == 200
     assert [t["title"] for t in unassigned.json()] == ["Archive old notes"]
 
-    # Empty project with filters still returns []
-    empty_resp = client.get(
+    empty_resp = auth_client.get(
         f"/api/projects/{p2.id}/tasks",
         params={"status": "Todo", "search": "anything"},
     )
@@ -97,40 +107,35 @@ def test_filter_by_status_and_employee_and_unassigned(
 
 
 def test_search_title_description_and_escape_wildcards(
-    client: TestClient,
+    auth_client: TestClient,
     db_session: Session,
 ) -> None:
     _seed_filter_data(db_session)
 
-    # Matches title ("Fix API retry") AND description ("Update api docs banner...") case-insensitively
-    api_resp = client.get("/api/tasks", params={"search": "  api  "})
+    api_resp = auth_client.get("/api/tasks", params={"search": "  api  "})
     assert api_resp.status_code == 200
     assert {t["title"] for t in api_resp.json()} == {"Fix API retry", "Design banner"}
 
-    # Blank search is ignored and returns all 4 tasks
-    blank_resp = client.get("/api/tasks", params={"search": "   "})
+    blank_resp = auth_client.get("/api/tasks", params={"search": "   "})
     assert blank_resp.status_code == 200
     assert len(blank_resp.json()) == 4
 
-    # Literal % character matches only the task containing "100%", not every row
-    percent_resp = client.get("/api/tasks", params={"search": "100%"})
+    percent_resp = auth_client.get("/api/tasks", params={"search": "100%"})
     assert percent_resp.status_code == 200
     assert [t["title"] for t in percent_resp.json()] == ["Design banner"]
 
-    # No match returns []
-    none_resp = client.get("/api/tasks", params={"search": "does-not-exist"})
+    none_resp = auth_client.get("/api/tasks", params={"search": "does-not-exist"})
     assert none_resp.status_code == 200
     assert none_resp.json() == []
 
 
 def test_sort_by_created_priority_and_due_date(
-    client: TestClient,
+    auth_client: TestClient,
     db_session: Session,
 ) -> None:
     _seed_filter_data(db_session)
 
-    # created_at desc (default)
-    created_desc = client.get("/api/tasks", params={"sort_by": "created_at", "sort_order": "desc"})
+    created_desc = auth_client.get("/api/tasks", params={"sort_by": "created_at", "sort_order": "desc"})
     assert [t["title"] for t in created_desc.json()] == [
         "Archive old notes",
         "Build navbar",
@@ -138,16 +143,13 @@ def test_sort_by_created_priority_and_due_date(
         "Fix API retry",
     ]
 
-    # priority asc: Low -> Medium -> High (not alphabetical!)
-    priority_asc = client.get("/api/tasks", params={"sort_by": "priority", "sort_order": "asc"})
+    priority_asc = auth_client.get("/api/tasks", params={"sort_by": "priority", "sort_order": "asc"})
     assert [t["priority"] for t in priority_asc.json()] == ["Low", "Medium", "High", "High"]
 
-    # priority desc: High -> High -> Medium -> Low
-    priority_desc = client.get("/api/tasks", params={"sort_by": "priority", "sort_order": "desc"})
+    priority_desc = auth_client.get("/api/tasks", params={"sort_by": "priority", "sort_order": "desc"})
     assert [t["priority"] for t in priority_desc.json()] == ["High", "High", "Medium", "Low"]
 
-    # due_date asc: earliest first, NULL last
-    due_asc = client.get("/api/tasks", params={"sort_by": "due_date", "sort_order": "asc"})
+    due_asc = auth_client.get("/api/tasks", params={"sort_by": "due_date", "sort_order": "asc"})
     assert [t["title"] for t in due_asc.json()] == [
         "Archive old notes",
         "Design banner",
@@ -155,8 +157,7 @@ def test_sort_by_created_priority_and_due_date(
         "Build navbar",
     ]
 
-    # due_date desc: latest first, NULL still last
-    due_desc = client.get("/api/tasks", params={"sort_by": "due_date", "sort_order": "desc"})
+    due_desc = auth_client.get("/api/tasks", params={"sort_by": "due_date", "sort_order": "desc"})
     assert [t["title"] for t in due_desc.json()] == [
         "Fix API retry",
         "Design banner",
@@ -166,13 +167,12 @@ def test_sort_by_created_priority_and_due_date(
 
 
 def test_combined_filters_search_and_sort(
-    client: TestClient,
+    auth_client: TestClient,
     db_session: Session,
 ) -> None:
     p1, _p2, e1, _e2 = _seed_filter_data(db_session)
 
-    # Combine project_id, status, assigned_to, search, sort_by, sort_order
-    resp = client.get(
+    resp = auth_client.get(
         f"/api/projects/{p1.id}/tasks",
         params={
             "status": "In Progress",
@@ -185,8 +185,7 @@ def test_combined_filters_search_and_sort(
     assert resp.status_code == 200
     assert [t["title"] for t in resp.json()] == ["Design banner"]
 
-    # Same combined query on /api/tasks with project_id
-    all_resp = client.get(
+    all_resp = auth_client.get(
         "/api/tasks",
         params={
             "project_id": p1.id,
@@ -201,16 +200,16 @@ def test_combined_filters_search_and_sort(
 
 
 def test_filter_and_sort_validation_errors(
-    client: TestClient,
+    auth_client: TestClient,
     db_session: Session,
 ) -> None:
     _p1, _p2, e1, _e2 = _seed_filter_data(db_session)
 
-    assert client.get("/api/tasks", params={"status": "Invalid"}).status_code == 422
-    assert client.get("/api/tasks", params={"sort_by": "title"}).status_code == 422
-    assert client.get("/api/tasks", params={"sort_order": "sideways"}).status_code == 422
+    assert auth_client.get("/api/tasks", params={"status": "Invalid"}).status_code == 422
+    assert auth_client.get("/api/tasks", params={"sort_by": "title"}).status_code == 422
+    assert auth_client.get("/api/tasks", params={"sort_order": "sideways"}).status_code == 422
 
-    conflict = client.get(
+    conflict = auth_client.get(
         "/api/tasks",
         params={"assigned_to": e1.id, "unassigned": True},
     )

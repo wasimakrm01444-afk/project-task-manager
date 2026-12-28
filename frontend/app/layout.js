@@ -1,5 +1,5 @@
 import "./globals.css";
-import Navbar from "../components/Navbar";
+import AuthShell from "../components/AuthShell";
 
 export const metadata = {
   title: "Project & Task Manager",
@@ -10,8 +10,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <Navbar />
-        <main className="pageContainer">{children}</main>
+        <AuthShell>{children}</AuthShell>
       </body>
     </html>
   );

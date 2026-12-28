@@ -14,13 +14,23 @@ def _trim_required(value: object, field_name: str) -> str:
 
 class EmployeeCreate(BaseModel):
     name: str = Field(max_length=120)
+    username: str = Field(max_length=60)
     email: EmailStr = Field(max_length=255)
     role: str = Field(max_length=100)
+    password: str = Field(min_length=8)
 
     @field_validator("name", mode="before")
     @classmethod
     def validate_name(cls, value: object) -> str:
         return _trim_required(value, "Name")
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def normalize_username(cls, value: object) -> str:
+        cleaned = _trim_required(value, "Username").lower()
+        if " " in cleaned:
+            raise ValueError("Username cannot contain spaces.")
+        return cleaned
 
     @field_validator("role", mode="before")
     @classmethod
@@ -34,12 +44,22 @@ class EmployeeCreate(BaseModel):
             return value.strip().lower()
         return value
 
+    @field_validator("password", mode="before")
+    @classmethod
+    def validate_password(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Password must be text.")
+        if len(value) < 8:
+            raise ValueError("Password must be at least 8 characters long.")
+        return value
+
 
 class EmployeeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     name: str
+    username: str
     email: str
     role: str
     created_at: datetime

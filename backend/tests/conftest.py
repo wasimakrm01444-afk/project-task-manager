@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.security import hash_password
 from app.main import app
+from app.models.employee import Employee
+
+TEST_USER_USERNAME = "tester"
+TEST_USER_PASSWORD = "TestPassword123"
 
 
 def _build_test_database_url() -> tuple[str, str, str]:
@@ -53,7 +58,6 @@ def _ensure_test_database_exists(admin_url: str, test_db_name: str) -> None:
                 {"db_name": test_db_name},
             ).scalar()
             if not exists:
-                # Database name is validated to end with '_test' above.
                 conn.execute(text(f'CREATE DATABASE "{test_db_name}"'))
     finally:
         admin_engine.dispose()
@@ -61,10 +65,18 @@ def _ensure_test_database_exists(admin_url: str, test_db_name: str) -> None:
 
 @pytest.fixture(scope="session")
 def test_engine():
+    # Ensure tests always have a deterministic secret key (never hardcode real secrets).
+    settings = get_settings()
+    if not settings.secret_key.strip():
+        os.environ["SECRET_KEY"] = "pytest-only-test-secret-key-not-for-production"
+        get_settings.cache_clear()
+    if len(get_settings().demo_user_password) < 8:
+        os.environ["DEMO_USER_PASSWORD"] = "pytest-only-demo-pass"
+        get_settings.cache_clear()
+
     test_url, admin_url, test_db_name = _build_test_database_url()
     _ensure_test_database_exists(admin_url, test_db_name)
 
-    # Apply the real Alembic migrations to the test database.
     alembic_ini = Path(__file__).resolve().parent.parent / "alembic.ini"
     alembic_cfg = Config(str(alembic_ini))
     alembic_cfg.attributes["database_url"] = test_url
@@ -77,7 +89,6 @@ def test_engine():
 
 @pytest.fixture()
 def db_session(test_engine) -> Generator[Session, None, None]:
-    # Clean all rows in the test DB before every test so each test starts fresh.
     with test_engine.begin() as conn:
         conn.execute(
             text(
@@ -96,6 +107,7 @@ def db_session(test_engine) -> Generator[Session, None, None]:
 
 @pytest.fixture()
 def client(db_session: Session) -> Generator[TestClient, None, None]:
+    """Unauthenticated test client (no login cookie)."""
     def override_get_db() -> Generator[Session, None, None]:
         yield db_session
 
@@ -105,3 +117,32 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
             yield test_client
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def test_user(db_session: Session) -> Employee:
+    user = Employee(
+        name="Test User",
+        username=TEST_USER_USERNAME,
+        email="tester@example.com",
+        role="Tester",
+        password_hash=hash_password(TEST_USER_PASSWORD),
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+@pytest.fixture()
+def auth_client(
+    client: TestClient,
+    test_user: Employee,
+) -> Generator[TestClient, None, None]:
+    """Authenticated test client carrying a real HttpOnly JWT cookie."""
+    resp = client.post(
+        "/api/auth/login",
+        json={"username": TEST_USER_USERNAME, "password": TEST_USER_PASSWORD},
+    )
+    assert resp.status_code == 200
+    yield client

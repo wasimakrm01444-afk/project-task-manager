@@ -1,13 +1,39 @@
 # Project & Task Manager
 
-A simple internal Project & Task Management web application built for a Junior Engineering Assessment. Team members can manage employees, organize projects, create and update tasks, search/filter/sort tasks, and view a live summary dashboard.
+A small internal Project & Task Management web application built for a Junior Engineering Assessment. Team members sign in with an employee username and password to manage employees, organize projects, track tasks, search/filter/sort tasks, and view a live summary dashboard.
 
-> **No login is required** — this is built as a lightweight internal team tool.
+> **Authentication:** Simple cookie-based login using `bcrypt` password hashing and signed `PyJWT` tokens stored in an `HttpOnly` cookie (expires after 8 hours). No roles, sign-up, or password reset.
+
+## Screenshots
+
+### Login Page
+![Login page](docs/screenshots/login.png)
+*Simple employee sign-in screen backed by `POST /api/auth/login` and an `HttpOnly` session cookie.*
+
+### Dashboard
+![Dashboard page](docs/screenshots/dashboard.png)
+*Shows total projects, total tasks, status counts (Todo, In Progress, Completed), overdue count, and tasks per employee (including employees with zero tasks and Unassigned).*
+
+### Projects List & Create
+![Projects page](docs/screenshots/projects.png)
+*Create new projects and open any project to view or manage its tasks.*
+
+### Project Detail & Task Management
+![Project tasks page](docs/screenshots/projecttask.png)
+*Edit or delete a project, add/edit/delete tasks, update status and assignee inline, see overdue indicators, and combine search, status filter, assignee filter, and sorting.*
+
+### Employees Directory & Create
+![Employees page](docs/screenshots/employees.png)
+*List employees and add new accounts with a unique username, unique email, role, and password (minimum 8 characters).*
+
+### Swagger API Docs
+![Swagger API documentation](docs/screenshots/swagger.png)
+*Auto-generated FastAPI OpenAPI documentation grouped by Auth, Dashboard, Employees, Projects, and Tasks.*
 
 ## Tech Stack
 | Layer | Technology |
 | --- | --- |
-| Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic 2 |
+| Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic 2, bcrypt, PyJWT |
 | Database | PostgreSQL 16 |
 | Frontend | Next.js 15 (App Router), React 19, CSS Modules (no UI libraries) |
 | Testing | Pytest + HTTPX (isolated `project_task_manager_test` database) |
@@ -18,15 +44,17 @@ A simple internal Project & Task Management web application built for a Junior E
 ```text
 project-task-manager/
 ├── docs/
-│   ├── PLAN.md                      # Build plan, agreed rules, and decisions
-│   └── assignment.pdf               # Assessment brief (local only, gitignored)
+│   ├── PLAN.md                      # Concise architecture and design note
+│   └── screenshots/                 # Application screenshots shown above
 ├── backend/
 │   ├── alembic/                     # Database migrations (Alembic)
 │   │   ├── env.py
 │   │   └── versions/
 │   ├── app/
-│   │   ├── api/routes/              # Thin HTTP routes (dashboard, employees, projects, tasks)
-│   │   ├── core/                    # Config, DB session, IST dates, custom exceptions
+│   │   ├── api/
+│   │   │   ├── deps.py              # get_current_user cookie auth guard
+│   │   │   └── routes/              # auth, dashboard, employees, projects, tasks
+│   │   ├── core/                    # Config, DB session, IST dates, exceptions, security
 │   │   ├── models/                  # SQLAlchemy ORM models & enums
 │   │   ├── repositories/            # SQL queries (with generic BaseRepository)
 │   │   ├── schemas/                 # Pydantic 2 request/response validation
@@ -40,28 +68,23 @@ project-task-manager/
 │   └── seed.py                      # Safe, repeatable (idempotent) sample data script
 ├── frontend/
 │   ├── app/
+│   │   ├── login/page.js            # Sign-in page (/login)
 │   │   ├── page.js                  # Dashboard (/)
 │   │   ├── projects/page.js         # Projects list & create (/projects)
 │   │   ├── projects/[id]/page.js    # Project detail & task table (/projects/[id])
 │   │   ├── employees/page.js        # Employees list & add (/employees)
-│   │   ├── layout.js                # Shared top navigation layout
-│   │   └── globals.css              # Base office-tool palette and table/form styles
-│   ├── components/                  # Navbar, StateMessage, Badge (+ CSS Modules)
-│   ├── lib/api.js                   # Shared fetch helper calling /api
+│   │   ├── layout.js                # Shared root layout using AuthShell
+│   │   └── globals.css              # Base palette, layout, table, and form styles
+│   ├── components/                  # AuthShell, Navbar, StateMessage, Badge (+ CSS Modules)
+│   ├── lib/api.js                   # Shared fetch helper calling /api with credentials
 │   ├── next.config.mjs              # Rewrites /api/:path* -> backend:8000/api/:path*
 │   └── Dockerfile
 ├── docker-compose.yml               # Runs db, backend, and frontend
-├── .env.example                     # Safe environment template (no real passwords)
+├── .env.example                     # Environment variable template (placeholders only)
 ├── .gitignore
-├── AGENTS.md                        # Project rules and decisions
+├── AGENTS.md                        # Short repository guidelines
 └── README.md
 ```
-
-**Why this structure?**
-- **Routes** only handle HTTP inputs, status codes, and responses.
-- **Services** hold business rules (not-found `404`, duplicate email `409`, past due-date `422`, overdue calculation in `Asia/Kolkata` time, partial updates).
-- **Repositories** hold SQLAlchemy queries, sharing common CRUD through `BaseRepository` (simple OOP without unnecessary complexity).
-- **Frontend** calls `/api/...` only; Next.js rewrites `/api/:path*` to `http://backend:8000/api/:path*`, keeping the `/api` prefix and avoiding CORS setup.
 
 ## Database Design (ER Diagram)
 ```mermaid
@@ -73,8 +96,10 @@ erDiagram
     employees {
         int id PK
         varchar(120) name "NOT NULL"
+        varchar(60) username "NOT NULL, UNIQUE"
         varchar(255) email "NOT NULL, UNIQUE"
         varchar(100) role "NOT NULL"
+        varchar(255) password_hash "NOT NULL (bcrypt)"
         timestamptz created_at "NOT NULL"
     }
 
@@ -109,28 +134,65 @@ erDiagram
     }
 ```
 
-**Design notes:**
-- `is_overdue` is **calculated**, never stored: `due_date < today (Asia/Kolkata)` and `status != "Completed"`.
-- A new or changed `due_date` cannot be in the past (`Asia/Kolkata`). An already overdue task can still be edited as long as its `due_date` is left unchanged.
-- Task `description` is optional in the API (omitted saves `""`; explicit `null` returns `422`). Task `title` is required.
-- Deleting a **project** cascades and deletes its tasks (`ON DELETE CASCADE`).
-- Deleting an **employee** keeps existing tasks and sets `assigned_to` to `NULL` (`ON DELETE SET NULL`).
-- The `task_activities` table is kept in the schema from Phase 1; runtime activity logging (Phase 6) and optional extras were skipped to stay focused on core assessment requirements.
+**Notes:**
+- `is_overdue` is calculated at read time (`due_date < today` in `Asia/Kolkata` and `status != "Completed"`), never stored.
+- A new or changed `due_date` cannot be in the past (`Asia/Kolkata`). Already overdue tasks can still be edited as long as `due_date` stays unchanged.
+- Task `description` is optional in the API (omitted saves `""`; explicit `null` returns `422`).
+- Deleting a project cascades to its tasks (`ON DELETE CASCADE`); deleting an employee keeps tasks with `assigned_to = NULL` (`ON DELETE SET NULL`).
+- The `task_activities` table exists from the initial migration; runtime activity logging is not implemented.
+
+## Demo Usernames
+After running `alembic upgrade head` and `python seed.py`, the 4 sample employees share the password you configure in `.env` under `DEMO_USER_PASSWORD` (no password is stored in code or Git):
+
+| Name | Username | Email | Role |
+| --- | --- | --- | --- |
+| Aarav Sharma | `aarav` | `aarav.sharma@example.com` | Backend Developer |
+| Priya Nair | `priya` | `priya.nair@example.com` | Frontend Developer |
+| Rohan Verma | `rohan` | `rohan.verma@example.com` | QA Engineer |
+| Meera Iyer | `meera` | `meera.iyer@example.com` | DevOps Engineer |
+
+## Environment Variables (`.env`)
+Copy `.env.example` to `.env` and replace the placeholder values. Never commit `.env`.
+
+| Variable | Purpose |
+| --- | --- |
+| `POSTGRES_DB` | PostgreSQL database name |
+| `POSTGRES_USER` | PostgreSQL username |
+| `POSTGRES_PASSWORD` | PostgreSQL password (placeholder in `.env.example`) |
+| `POSTGRES_HOST` | Database host (`db` inside Docker Compose) |
+| `POSTGRES_PORT` | Database port (`5432`) |
+| `DATABASE_URL` | SQLAlchemy PostgreSQL connection URL |
+| `TIMEZONE` | App timezone for due-date/overdue checks (`Asia/Kolkata`) |
+| `BACKEND_HOST` | Backend bind host (`0.0.0.0`) |
+| `BACKEND_PORT` | Backend port (`8000`) |
+| `SECRET_KEY` | Random secret used to sign JWT session cookies |
+| `DEMO_USER_PASSWORD` | Password (min 8 chars) assigned to the 4 seeded employees |
+| `COOKIE_SECURE` | `false` for local HTTP / SSH tunnel; set `true` behind HTTPS |
+| `BACKEND_INTERNAL_URL` | Next.js rewrite target (`http://backend:8000`) |
 
 ## API Reference
-Interactive Swagger docs are available at `http://127.0.0.1:8000/docs` when running locally (or via SSH tunnel on the VM).
+Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an SSH tunnel on the VM).
+
+### Auth
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/auth/login` | Sign in with `username` and `password`. Sets `HttpOnly` JWT cookie (`access_token`, 8-hour expiry). Returns `401` on invalid credentials. |
+| `POST` | `/api/auth/logout` | Clears the `access_token` cookie. |
+| `GET` | `/api/auth/me` | Returns the logged-in employee (`401` if not signed in). |
+
+> All endpoints below require a valid session cookie and return **`401 Unauthorized`** without one.
 
 ### Dashboard
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/dashboard` | Returns `total_projects`, `total_tasks`, `status_counts` (`todo`, `in_progress`, `completed`), `overdue_tasks`, and `tasks_per_employee` (including `0`-task employees and `Unassigned`). |
+| `GET` | `/api/dashboard` | Returns `total_projects`, `total_tasks`, `status_counts` (`todo`, `in_progress`, `completed`), `overdue_tasks`, and `tasks_per_employee` (including zero-task employees and `Unassigned`). |
 
 ### Employees
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/employees` | List all employees. |
+| `GET` | `/api/employees` | List all employees (never returns `password_hash`). |
 | `GET` | `/api/employees/{employee_id}` | Get one employee (`404` if missing). |
-| `POST` | `/api/employees` | Create employee (`201`, `409` duplicate email case-insensitive, `422` blank/invalid). |
+| `POST` | `/api/employees` | Create employee with `name`, unique `username`, unique `email`, `role`, and `password` (min 8 chars, bcrypt-hashed). Returns `201`, `409` duplicate username/email, `422` validation error. |
 
 ### Projects
 | Method | Path | Description |
@@ -140,100 +202,86 @@ Interactive Swagger docs are available at `http://127.0.0.1:8000/docs` when runn
 | `POST` | `/api/projects` | Create project (`201`, `422` blank). |
 | `PATCH` | `/api/projects/{project_id}` | Partially update project (`200`, `404`, `422`). |
 | `DELETE` | `/api/projects/{project_id}` | Delete project and cascade delete its tasks (`204`, `404`). |
-| `GET` | `/api/projects/{project_id}/tasks` | List tasks for a project (`404` if project missing; `[]` if no tasks). Supports filter/search/sort query params below. |
+| `GET` | `/api/projects/{project_id}/tasks` | List tasks for a project (`404` if missing; `[]` if no tasks). Supports filter/search/sort params below. |
 
 ### Tasks
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/tasks` | List all tasks across projects. Supports optional `project_id` plus filter/search/sort query params below. |
+| `GET` | `/api/tasks` | List all tasks across projects (also accepts `project_id`). Supports filter/search/sort params below. |
 | `POST` | `/api/tasks` | Create task (`201`, `404` missing project/employee, `422` blank title, `null` description, invalid enum, or past `due_date`). |
 | `GET` | `/api/tasks/{task_id}` | Get one task including calculated `is_overdue` (`404` if missing). |
-| `PATCH` | `/api/tasks/{task_id}` | Partial update: change status, assign/reassign/unassign (`assigned_to: null`), edit details or due date (`200`, `404`, `422`). |
+| `PATCH` | `/api/tasks/{task_id}` | Partial update: edit details, change status, assign/reassign/unassign (`assigned_to: null`), update due date (`200`, `404`, `422`). |
 | `DELETE` | `/api/tasks/{task_id}` | Delete task (`204`, `404`). |
 
-**Supported Query Params on `GET /api/tasks` and `GET /api/projects/{project_id}/tasks`** (all work together):
+**Query parameters on `GET /api/tasks` and `GET /api/projects/{project_id}/tasks`** (combinable):
 - `status`: `Todo`, `In Progress`, or `Completed`
 - `assigned_to`: employee ID (`int`)
-- `unassigned`: `true` to filter unassigned tasks (cannot be combined with `assigned_to` -> `422`)
-- `search`: case-insensitive keyword search across `title` and `description` (SQL `%`, `_`, `\` escaped)
-- `sort_by`: `created_at` (default), `priority` (ranked `Low=1`, `Medium=2`, `High=3`), or `due_date` (`NULL` due dates always last)
+- `unassigned`: `true` for unassigned tasks (cannot be combined with `assigned_to` -> `422`)
+- `search`: case-insensitive keyword search across `title` and `description` (`%`, `_`, `\` escaped)
+- `sort_by`: `created_at` (default), `priority` (`Low=1`, `Medium=2`, `High=3`), or `due_date` (`NULL` last)
 - `sort_order`: `asc` or `desc` (defaults to `asc` for `due_date`, `desc` for `created_at` and `priority`)
 
 ## Run Locally with Docker Compose
-1. **Copy environment template** (never commit `.env`):
-   ```bash
-   cp .env.example .env
-   ```
-   Replace `change_me_local_password` in `.env` with a strong password. On Linux/macOS:
-   ```bash
-   sed -i "s/change_me_local_password/$(openssl rand -hex 24)/g" .env
-   chmod 600 .env
-   ```
-2. **Start all 3 containers (`db`, `backend`, `frontend`):**
+1. Create `.env` from `.env.example` and replace all placeholder values:
+   - `POSTGRES_PASSWORD` (in both `POSTGRES_PASSWORD` and `DATABASE_URL`)
+   - `SECRET_KEY` (long random string)
+   - `DEMO_USER_PASSWORD` (at least 8 characters)
+   - Keep `COOKIE_SECURE=false` for local HTTP.
+2. Build and start all 3 containers:
    ```bash
    docker compose up -d --build
    ```
-3. **Run database migrations:**
+3. Run database migrations:
    ```bash
    docker compose exec backend alembic upgrade head
    ```
-4. **Seed sample data** (safe to run more than once):
+4. Seed sample data (safe to run more than once):
    ```bash
    docker compose exec backend python seed.py
    ```
-5. **Open the app:**
-   - Web UI: `http://localhost:3000`
+5. Open:
+   - Web UI: `http://localhost:3000` (redirects to `/login`)
    - Swagger API docs (localhost only): `http://127.0.0.1:8000/docs`
-   - PostgreSQL port `5432` is intentionally **not** exposed to the host or network.
+   - PostgreSQL port `5432` is intentionally not exposed.
 
-## Run Backend Tests (Pytest)
-Tests automatically create and migrate an isolated `project_task_manager_test` database and never modify your seeded data:
+## Run Tests
+Tests run against an isolated `project_task_manager_test` database and never modify your main database:
 ```bash
 docker compose exec backend pytest -v
 ```
 
 ## Deploy to the Nutanix Ubuntu VM
-On the VM (inside the cloned `project-task-manager` directory, with `.env` already created):
-```bash
-git pull origin main
-docker compose up -d --build
-docker compose exec backend alembic upgrade head
-docker compose exec backend python seed.py
-docker compose ps
-```
-To open Swagger privately from your laptop without exposing port `8000`:
-```bash
-ssh -L 8000:127.0.0.1:8000 <vm-user>@<vm-ip>
-```
-Then visit `http://127.0.0.1:8000/docs`. The web UI runs on port `3000` (`http://<vm-ip>:3000`, or also forwarded over SSH with `-L 3000:127.0.0.1:3000`).
-
-## Screenshots to Capture for Submission
-1. **Dashboard (`/`)** showing totals, status counts, overdue count, and tasks per employee (including `Unassigned`).
-2. **Projects (`/projects`)** showing the create form and list of projects (including the empty `Quarterly Security Audit` project).
-3. **Project Detail (`/projects/1`)** showing the task table, inline status/assignee dropdowns, and an **`Overdue`** label.
-4. **Project Detail with filters applied** (e.g. searching `"api"`, filtering by status/assignee, or sorting by priority).
-5. **Empty Project (`/projects/3`)** showing the `"No tasks yet"` empty state.
-6. **Employees (`/employees`)** showing the add form and team directory.
-7. **Swagger UI (`/docs`)** showing the grouped API endpoints under `/api`.
-8. **Pytest output** showing all 24 tests passing.
+Inside the cloned `project-task-manager` directory on the VM:
+1. Ensure `.env` exists (`cp .env.example .env`) with strong values for `POSTGRES_PASSWORD`, `SECRET_KEY`, and `DEMO_USER_PASSWORD` (at least 8 characters), and lock permissions with `chmod 600 .env`.
+2. Pull the latest code, rebuild, migrate, and seed:
+   ```bash
+   git pull origin main
+   docker compose up -d --build
+   docker compose exec backend alembic upgrade head
+   docker compose exec backend python seed.py
+   docker compose ps
+   ```
+3. Access Swagger securely from your laptop without exposing port `8000`:
+   ```bash
+   ssh -L 8000:127.0.0.1:8000 <vm-user>@<vm-ip>
+   ```
+   Then open `http://127.0.0.1:8000/docs`. The web UI is served on port `3000` (or forward it too with `-L 3000:127.0.0.1:3000`).
 
 ## Assessment Requirements Checklist
-- [x] Create a project and view the list of projects (`/projects`, `POST/GET /api/projects`)
-- [x] Open a project to see its details and tasks (`/projects/[id]`, `GET /api/projects/{id}`, `GET /api/projects/{id}/tasks`)
-- [x] Update or delete a project (`PATCH/DELETE /api/projects/{id}`, cascade delete with confirmation)
-- [x] Create tasks under a project and assign them to an employee (`POST /api/tasks`)
-- [x] Update task details and change status: `Todo`, `In Progress`, or `Completed` (`PATCH /api/tasks/{id}`)
-- [x] View tasks belonging to a particular project (`/projects/[id]`, `GET /api/projects/{id}/tasks`)
+- [x] Create and list projects
+- [x] Open a project to see its details and tasks
+- [x] Update or delete a project (with confirmation and cascade delete)
+- [x] Create tasks under a project and assign them to an employee
+- [x] Update task details and change status (`Todo`, `In Progress`, `Completed`)
+- [x] View tasks belonging to a project
 - [x] Filter tasks by status or assigned employee (plus `unassigned=true`)
-- [x] Search by task name or keyword (`title` and `description`)
-- [x] Sort tasks by creation date, priority (`Low`/`Medium`/`High`), or due date (`NULLS LAST`)
-- [x] Dashboard: total projects, total tasks, completed, pending (`Todo`), in-progress, overdue count, and distribution across employees (including `0`-task employees and `Unassigned`)
-- [x] Organized modular OOP structure (`core`, `models`, `schemas`, `repositories` with `BaseRepository`, `services`, `api/routes`)
-- [x] Database constraints, foreign keys (`CASCADE` / `SET NULL`), unique email, indexes, and Alembic migrations
-- [x] Input validation and clear `404`, `409`, and `422` errors (plus loading, empty, and error states on every UI screen)
-- [x] Pytest tests covering main flows and edge cases (empty DB, empty project, overdue rules, cascade delete, `SET NULL`, combined filters)
-- [x] Git repository with clear phase-by-phase commits and no secrets committed
-- [x] README with setup, configuration, architecture, ER diagram, API reference, and screenshot list
+- [x] Search tasks by title or description keyword
+- [x] Sort tasks by creation date, priority, or due date
+- [x] Dashboard with total projects, total tasks, Todo/In Progress/Completed counts, overdue count, and tasks per employee (including zero-task employees and `Unassigned`)
+- [x] Simple cookie-based employee login (no roles, sign-up, or password reset)
+- [x] Clean modular OOP architecture, Alembic migrations, input validation, `401`/`404`/`409`/`422` errors, and UI loading/empty/error states
+- [x] Pytest test suite covering main flows and edge cases (empty DB, empty project, overdue rules, cascade delete, `SET NULL`, auth `401`, combined filters)
+- [x] Git repository with clear commits, no secrets committed, screenshots, ER diagram, API docs, and README
 
 ## Author
 - **Wasim** ([@wasimakrm01444-afk](https://github.com/wasimakrm01444-afk))

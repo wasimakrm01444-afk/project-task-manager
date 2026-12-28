@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
+from app.core.security import hash_password
 from app.models import (
     Employee,
     Project,
@@ -23,13 +24,33 @@ def get_today_ist() -> date:
     return datetime.now(tz).date()
 
 
-def seed_employees(db: Session) -> tuple[dict[str, Employee], int]:
-    """Insert sample employees if their email does not already exist."""
+def seed_employees(db: Session, demo_password_hash: str) -> tuple[dict[str, Employee], int]:
+    """Insert sample employees (or backfill missing login fields) safely."""
     sample_employees = [
-        {"name": "Aarav Sharma", "email": "aarav.sharma@example.com", "role": "Backend Developer"},
-        {"name": "Priya Nair", "email": "priya.nair@example.com", "role": "Frontend Developer"},
-        {"name": "Rohan Verma", "email": "rohan.verma@example.com", "role": "QA Engineer"},
-        {"name": "Meera Iyer", "email": "meera.iyer@example.com", "role": "DevOps Engineer"},
+        {
+            "name": "Aarav Sharma",
+            "username": "aarav",
+            "email": "aarav.sharma@example.com",
+            "role": "Backend Developer",
+        },
+        {
+            "name": "Priya Nair",
+            "username": "priya",
+            "email": "priya.nair@example.com",
+            "role": "Frontend Developer",
+        },
+        {
+            "name": "Rohan Verma",
+            "username": "rohan",
+            "email": "rohan.verma@example.com",
+            "role": "QA Engineer",
+        },
+        {
+            "name": "Meera Iyer",
+            "username": "meera",
+            "email": "meera.iyer@example.com",
+            "role": "DevOps Engineer",
+        },
     ]
 
     employees_by_email: dict[str, Employee] = {}
@@ -38,10 +59,21 @@ def seed_employees(db: Session) -> tuple[dict[str, Employee], int]:
     for data in sample_employees:
         existing = db.scalar(select(Employee).where(Employee.email == data["email"]))
         if existing is not None:
+            # Backfill username/password only if missing; never overwrite existing logins.
+            if not existing.username:
+                existing.username = data["username"]
+            if not existing.password_hash:
+                existing.password_hash = demo_password_hash
             employees_by_email[data["email"]] = existing
             continue
 
-        employee = Employee(**data)
+        employee = Employee(
+            name=data["name"],
+            username=data["username"],
+            email=data["email"],
+            role=data["role"],
+            password_hash=demo_password_hash,
+        )
         db.add(employee)
         db.flush()  # Assigns employee.id inside the current transaction
         employees_by_email[data["email"]] = employee
@@ -101,7 +133,6 @@ def seed_tasks_and_activities(
             "description": "Create header links for Dashboard, Projects, and Employees.",
             "status": TaskStatus.IN_PROGRESS,
             "priority": TaskPriority.HIGH,
-            # Overdue sample task (due before today and not Completed).
             "due_date": today - timedelta(days=3),
             "extra_activities": [
                 (TaskActivityAction.STATUS_CHANGED, TaskStatus.TODO.value, TaskStatus.IN_PROGRESS.value),
@@ -124,13 +155,12 @@ def seed_tasks_and_activities(
             "description": "Define shared spacing, borders, and status badge colors.",
             "status": TaskStatus.COMPLETED,
             "priority": TaskPriority.LOW,
-            # Past due date, but Completed — must NOT count as overdue.
             "due_date": today - timedelta(days=2),
             "extra_activities": [],
         },
         {
             "project": "Internal Portal Redesign",
-            "assigned_email": None,  # Unassigned sample task
+            "assigned_email": None,
             "title": "Collect feedback from HR team",
             "description": "Ask HR users to review the new portal menu wording.",
             "status": TaskStatus.TODO,
@@ -172,7 +202,7 @@ def seed_tasks_and_activities(
         },
         {
             "project": "API Reliability Upgrade",
-            "assigned_email": None,  # Unassigned sample task
+            "assigned_email": None,
             "title": "Document API error codes",
             "description": "List common 404, 409, and 422 cases for the README.",
             "status": TaskStatus.TODO,
@@ -210,7 +240,6 @@ def seed_tasks_and_activities(
         db.flush()
         created_tasks += 1
 
-        # Always log CREATED for a newly inserted task.
         db.add(
             TaskActivity(
                 task_id=task.id,
@@ -234,12 +263,15 @@ def seed_tasks_and_activities(
 
     return created_tasks, created_activities
 
+
 # All inserts run in one transaction, so an error saves nothing.
 def main() -> None:
+    demo_password = get_settings().require_demo_password()
+    demo_password_hash = hash_password(demo_password)
     today = get_today_ist()
     with SessionLocal() as db:
         try:
-            employees, new_employees = seed_employees(db)
+            employees, new_employees = seed_employees(db, demo_password_hash)
             projects, new_projects = seed_projects(db)
             new_tasks, new_activities = seed_tasks_and_activities(db, projects, employees, today)
             db.commit()

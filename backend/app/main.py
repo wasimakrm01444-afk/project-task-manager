@@ -1,13 +1,23 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.api.routes import dashboard, employees, projects, tasks
-from app.core.exceptions import BusinessValidationError, ConflictError, NotFoundError
+from app.api.routes import auth, dashboard, employees, projects, tasks
+from app.core.exceptions import (
+    BusinessValidationError,
+    ConflictError,
+    NotFoundError,
+    UnauthorizedError,
+)
 
 app = FastAPI(
     title="Project & Task Manager API",
     description="Simple API to manage employees, projects, and tasks.",
 )
+
+
+@app.exception_handler(UnauthorizedError)
+async def handle_unauthorized(_request: Request, exc: UnauthorizedError) -> JSONResponse:
+    return JSONResponse(status_code=401, content={"detail": exc.message})
 
 
 @app.exception_handler(NotFoundError)
@@ -29,6 +39,7 @@ async def handle_business_validation(
 
 
 # All routes live under /api so the Next.js rewrite keeps the /api prefix.
+app.include_router(auth.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(employees.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")

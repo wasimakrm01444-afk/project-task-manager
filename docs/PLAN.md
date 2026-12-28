@@ -1,40 +1,47 @@
-@[c:\Users\HP\Documents\project-task-manager] I am a beginner. The attached PDF is a job assessment. Build it with me, one phase at a time, meeting every requirement in the PDF.
+# Design Note — Project & Task Manager
 
-RULES
-- Before each phase, show your steps and wait for my OK.
-- Write simple, readable code and explain it in simple English.
-- Run the app and tests after coding and show the real output. Never claim something works unless you ran it.
-- Never put passwords in code or Git. Do not commit or push until I say so.
-- Ask before changing any decision below or adding a library.
+## Stack and Why
+- **Backend (Python, FastAPI, SQLAlchemy 2, Pydantic 2, Alembic):** FastAPI provides typed request/response handling and automatic OpenAPI docs at `/docs`; SQLAlchemy 2 gives clear ORM models and parameterized queries; Pydantic 2 handles trimming and `422` validation; Alembic applies versioned, data-safe schema migrations.
+- **Database (PostgreSQL 16):** Reliable relational constraints (`UNIQUE`, `NOT NULL`, foreign keys with `CASCADE` and `SET NULL`), native enum types, and indexes for task filters.
+- **Frontend (Next.js App Router, CSS Modules):** Simple file-based routing and scoped CSS without heavy UI frameworks. The browser calls `/api/*` only, and Next.js rewrites requests to `http://backend:8000/api/*` inside Docker Compose to avoid CORS complexity.
+- **Auth (`bcrypt`, `PyJWT`):** Minimal libraries for salted password hashing and signed 8-hour session tokens in an `HttpOnly` cookie.
+- **Testing & Deployment (Pytest, HTTPX, Docker Compose):** Tests run against an isolated `project_task_manager_test` database using real Alembic migrations; Docker Compose keeps `db`, `backend`, and `frontend` reproducible across Windows WSL 2 and the Ubuntu VM.
 
-STACK
-Python, FastAPI, SQLAlchemy 2, Alembic (database migrations), Pydantic 2, PostgreSQL, Next.js (App Router) with CSS Modules, Pytest, Docker Compose. Hosting: our Ubuntu VM on Nutanix.
+## Application Structure
+- `backend/app/core/` — environment settings, SQLAlchemy session/engine, `Asia/Kolkata` date helpers, custom exceptions, and `bcrypt`/`PyJWT` helpers.
+- `backend/app/models/` — ORM tables and enums (`Employee`, `Project`, `Task`, `TaskActivity`).
+- `backend/app/schemas/` — Pydantic 2 input validation and output serialization (never exposing `password_hash`).
+- `backend/app/repositories/` — SQL queries built on a generic `BaseRepository` for simple, readable OOP reuse.
+- `backend/app/services/` — business rules, error mapping (`401`/`404`/`409`/`422`), and transaction commits/rollbacks.
+- `backend/app/api/` — `deps.py` (`get_current_user`) and thin HTTP routes under `/api`.
+- `frontend/` — App Router pages (`/login`, `/`, `/projects`, `/projects/[id]`, `/employees`), shared components (`AuthShell`, `Navbar`, `StateMessage`, `Badge`), and `lib/api.js`.
 
-STRUCTURE
-backend/app: core, models, schemas, repositories (with BaseRepository), services, api/routes. Also backend/tests and seed.py. frontend: app, components, lib/api.js. Routes handle HTTP, services hold rules, repositories hold queries.
+## Database
+Four tables managed by Alembic (`backend/alembic/versions/`):
+- `employees`: `id`, `name`, `username` (unique), `email` (unique), `role`, `password_hash`, `created_at`.
+- `projects`: `id`, `name`, `description`, `created_at`, `updated_at`.
+- `tasks`: `id`, `project_id` (`ON DELETE CASCADE`, indexed), `assigned_to` (`ON DELETE SET NULL`, indexed), `title`, `description`, `status` (`Todo`/`In Progress`/`Completed`, indexed), `priority` (`Low`/`Medium`/`High`), `due_date` (optional), `created_at`, `updated_at`.
+- `task_activities`: `id`, `task_id` (`ON DELETE CASCADE`, indexed), `action` (`CREATED`/`REASSIGNED`/`STATUS_CHANGED`), `old_value`, `new_value`, `created_at`.
 
-DATABASE
-- employees: id, name, email (unique), role, created_at
-- projects: id, name, description, created_at, updated_at
-- tasks: id, project_id (cascade delete), assigned_to (set null), title, description, status (Todo, In Progress, Completed), priority (Low, Medium, High), due_date (optional), created_at, updated_at
-- task_activities: id, task_id (cascade delete), action (CREATED, REASSIGNED, STATUS_CHANGED), old_value, new_value, created_at
+`is_overdue` is calculated dynamically (`due_date < today` in `Asia/Kolkata` and `status != "Completed"`), never stored.
 
-FEATURES AND RULES
-- Everything in the PDF. Add employee list and create with a simple page.
-- Filter by status and employee (including `unassigned=true`), search title and description, sort by created date, priority or due date. Both `GET /api/projects/{project_id}/tasks` and `GET /api/tasks` support these filters together.
-- A new or changed due date cannot be in the past. Overdue means due before today and not Completed, using Asia/Kolkata time. Calculate it, do not store it.
-- [SKIPPED] Log task activity in the same transaction as the change, only when a value really changes. (Existing `task_activities` table is kept in PostgreSQL.)
-- Trim text, reject blanks, and return clear 404, 422 and 409 errors. Task description is optional (if omitted, save empty string `""`; no DB change; if sent as `null`, return 422). Task title stays required.
-- Dashboard shows totals, status counts, overdue count and tasks per employee, including Unassigned.
-- Every screen has loading, empty and error states. No login.
-- The frontend calls /api, which Next.js rewrites to the backend (keep the /api prefix, e.g. /api/:path* -> http://backend:8000/api/:path*).
+## API
+All endpoints are mounted under `/api`:
+- **Auth:** `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`.
+- **Dashboard:** `GET /api/dashboard` (totals, status counts, overdue count, tasks per employee including zero-task employees and `Unassigned`).
+- **Employees:** `GET /api/employees`, `GET /api/employees/{id}`, `POST /api/employees`.
+- **Projects:** `GET /api/projects`, `GET /api/projects/{id}`, `POST /api/projects`, `PATCH /api/projects/{id}`, `DELETE /api/projects/{id}`, `GET /api/projects/{id}/tasks`.
+- **Tasks:** `GET /api/tasks`, `POST /api/tasks`, `GET /api/tasks/{id}`, `PATCH /api/tasks/{id}`, `DELETE /api/tasks/{id}`.
 
-PHASES
-0 Setup. 1 Database and models. 2 Seed data (safe to run twice). 3 Project and employee APIs. Then run the database and backend on the VM once, guiding me step by step. 4 Task API. 5 Search, filter, sort. 6 Activity log (SKIPPED — keep existing `task_activities` table). 7 Dashboard and overdue. 8 Extra test phase (SKIPPED — API tests already added in phases 3, 4, 5, and 7). 9 Frontend, page by page. 10 Docker for all three containers. 11 Deploy to the VM. 12 README, ER diagram, API details, screenshot list, and a check of every PDF requirement.
-Extras (SKIPPED): health check and logging, Kanban board, nightly database backup.
+Both task list endpoints support combined `status`, `assigned_to`, `unassigned=true`, escaped `search` across `title`/`description`, and sorting by `created_at`, `priority` (`CASE` rank), or `due_date` (`NULLS LAST`).
 
-AFTER EACH PHASE
-Explain the changes file by file, ask me 3 review questions one at a time, and give me one small change to make myself. Then wait for me to say commit.
+## Login
+- Passwords are hashed with `bcrypt` and never stored, logged, or returned.
+- Successful login sets an `HttpOnly`, `SameSite=Lax` cookie (`access_token`) signed with `SECRET_KEY` and expiring after 8 hours (`COOKIE_SECURE` controls HTTPS-only cookies).
+- Every endpoint outside `/api/auth/login` and `/api/auth/logout` enforces `get_current_user` and returns `401` when unauthenticated.
+- The frontend `AuthShell` checks `/api/auth/me`, redirects unauthenticated visitors to `/login`, shows the signed-in name in the top bar, and provides logout.
+- There are no roles, self-sign-up, or password reset flows.
 
-START NOW WITH PHASE 0 ONLY
-Create the folder "project-task-manager" in my Documents. Save this whole prompt as docs/PLAN.md and the rules as AGENTS.md in the main folder. Copy the PDF to docs/assignment.pdf, or ask me if you cannot. Create .gitignore (exclude .env files, node_modules, .next, __pycache__, .venv, logs, backups and docs/assignment.pdf), .env.example and a starter README. Run git init, use branch main, and add origin https://github.com/wasimakrm01444-afk/project-task-manager.git. If that repository is not found, tell me. Then show git remote -v and git status, and stop.
+## Scope Notes
+- **Activity log is not implemented.** The `task_activities` table remains in the schema from the initial migration (and initial sample rows exist in `seed.py`), but API endpoints and automatic runtime logging on task changes were intentionally skipped.
+- Optional extras (health check/logging, Kanban board, nightly DB backups) were also left out of scope.

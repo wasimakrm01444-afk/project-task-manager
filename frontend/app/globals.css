@@ -5,21 +5,27 @@
 }
 
 :root {
-  --bg-page: #f5f6f8;
+  --navy: #14213d;
+  --navy-soft: #243b5e;
+  --bg-page: #e8eef5;
   --bg-surface: #ffffff;
-  --bg-subtle: #f0f2f5;
-  --border: #d8dde3;
-  --text-main: #1f2937;
-  --text-muted: #5f6b7a;
+  --bg-subtle: #f1f5f9;
+  --bg-hover: #eff6ff;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text-main: #0f172a;
+  --text-muted: #475569;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
-  --accent-soft: #eff6ff;
+  --accent-soft: #dbeafe;
+  --todo: #64748b;
+  --in-progress: #d97706;
+  --completed: #16a34a;
   --danger: #b91c1c;
   --danger-bg: #fef2f2;
-  --danger-border: #fecaca;
-  --success: #166534;
-  --success-bg: #f0fdf4;
-  --radius: 4px;
+  --danger-border: #fca5a5;
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --radius: 6px;
 }
 
 html,
@@ -51,9 +57,9 @@ textarea {
 }
 
 .pageContainer {
-  max-width: 1080px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: 28px 20px 56px;
 }
 
 .pageHeader {
@@ -67,28 +73,30 @@ textarea {
 
 .pageTitle {
   margin: 0;
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--text-main);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--navy);
 }
 
 .pageSubtitle {
   margin: 4px 0 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .card {
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 20px;
+  box-shadow: var(--shadow-card);
 }
 
 .sectionTitle {
   margin: 0 0 12px;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--navy);
 }
 
 .tableWrap {
@@ -97,6 +105,7 @@ textarea {
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
 }
 
 .table {
@@ -107,19 +116,28 @@ textarea {
 
 .table th,
 .table td {
-  padding: 10px 12px;
+  padding: 12px 14px;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid #e2e8f0;
   vertical-align: top;
 }
 
 .table th {
-  background: var(--bg-subtle);
-  color: var(--text-muted);
+  background: var(--navy-soft);
+  color: #f8fafc;
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  border-bottom: 2px solid var(--navy);
+}
+
+.table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.table tbody tr:hover td {
+  background: var(--bg-hover);
 }
 
 .table tbody tr:last-child td {
@@ -131,17 +149,18 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
-  border: 1px solid var(--border);
+  padding: 8px 15px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-surface);
   color: var(--text-main);
   cursor: pointer;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .btn:hover:not(:disabled) {
   background: var(--bg-subtle);
+  border-color: var(--navy-soft);
 }
 
 .btn:disabled {
@@ -168,23 +187,24 @@ textarea {
 
 .btnDanger:hover:not(:disabled) {
   background: var(--danger-bg);
+  border-color: var(--danger);
 }
 
 .btnSmall {
-  padding: 4px 10px;
+  padding: 5px 11px;
   font-size: 13px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 12px;
+  gap: 5px;
+  margin-bottom: 14px;
 }
 
 .field label {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-main);
 }
 
@@ -192,15 +212,15 @@ textarea {
 .select,
 .textarea {
   width: 100%;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
+  padding: 8px 11px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-surface);
   color: var(--text-main);
 }
 
 .textarea {
-  min-height: 76px;
+  min-height: 82px;
   resize: vertical;
 }
 
@@ -213,17 +233,33 @@ textarea {
 }
 
 .formError {
-  margin: 0 0 12px;
-  padding: 8px 12px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
   border: 1px solid var(--danger-border);
+  border-left: 4px solid var(--danger);
   border-radius: var(--radius);
   background: var(--danger-bg);
   color: var(--danger);
   font-size: 13px;
+  font-weight: 500;
 }
 
 .formActions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .pageContainer {
+    padding: 18px 12px 40px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .pageTitle {
+    font-size: 20px;
+  }
 }

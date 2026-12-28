@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     database_url: str | None = None
     timezone: str = "Asia/Kolkata"
 
+    secret_key: str = ""
+    demo_user_password: str = ""
+    cookie_secure: bool = False
+
     def get_database_url(self) -> str:
         """Return DATABASE_URL if set; otherwise build it safely from POSTGRES_* values."""
         if self.database_url:
@@ -34,6 +38,22 @@ class Settings(BaseSettings):
             port=self.postgres_port,
             database=self.postgres_db,
         ).render_as_string(hide_password=False)
+
+    def require_secret_key(self) -> str:
+        """Ensure SECRET_KEY is configured before signing or verifying JWT tokens."""
+        key = self.secret_key.strip()
+        if not key:
+            raise RuntimeError("SECRET_KEY is missing. Set SECRET_KEY in your .env file.")
+        return key
+
+    def require_demo_password(self) -> str:
+        """Ensure DEMO_USER_PASSWORD is set and at least 8 characters long."""
+        password = self.demo_user_password
+        if not password or len(password) < 8:
+            raise RuntimeError(
+                "DEMO_USER_PASSWORD must be set in .env and be at least 8 characters long."
+            )
+        return password
 
 
 @lru_cache

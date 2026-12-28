@@ -4,11 +4,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.dates import get_today_ist
+from app.core.security import hash_password
 from app.models import Employee, Project, Task, TaskPriority, TaskStatus
 
 
-def test_dashboard_empty_database(client: TestClient) -> None:
-    resp = client.get("/api/dashboard")
+def test_dashboard_empty_projects_and_tasks(
+    auth_client: TestClient,
+    test_user: Employee,
+) -> None:
+    resp = auth_client.get("/api/dashboard")
     assert resp.status_code == 200
     assert resp.json() == {
         "total_projects": 0,
@@ -20,27 +24,41 @@ def test_dashboard_empty_database(client: TestClient) -> None:
         },
         "overdue_tasks": 0,
         "tasks_per_employee": [
+            {"employee_id": test_user.id, "name": test_user.name, "task_count": 0},
             {"employee_id": None, "name": "Unassigned", "task_count": 0},
         ],
     }
 
 
 def test_dashboard_counts_overdue_and_zero_task_employee(
-    client: TestClient,
+    auth_client: TestClient,
+    test_user: Employee,
     db_session: Session,
 ) -> None:
     today = get_today_ist()
+    pw_hash = hash_password("Password123")
 
     p1 = Project(name="Active Project", description="Has tasks")
     p2 = Project(name="Empty Project", description="No tasks")
-    e1 = Employee(name="Aarav", email="aarav@example.com", role="Backend")
-    e2 = Employee(name="Priya", email="priya@example.com", role="Frontend")
+    e1 = Employee(
+        name="Aarav",
+        username="aarav",
+        email="aarav@example.com",
+        role="Backend",
+        password_hash=pw_hash,
+    )
+    e2 = Employee(
+        name="Priya",
+        username="priya",
+        email="priya@example.com",
+        role="Frontend",
+        password_hash=pw_hash,
+    )
     db_session.add_all([p1, p2, e1, e2])
     db_session.flush()
 
     db_session.add_all(
         [
-            # Overdue Todo
             Task(
                 project_id=p1.id,
                 assigned_to=e1.id,
@@ -50,7 +68,6 @@ def test_dashboard_counts_overdue_and_zero_task_employee(
                 priority=TaskPriority.HIGH,
                 due_date=today - timedelta(days=2),
             ),
-            # Overdue In Progress
             Task(
                 project_id=p1.id,
                 assigned_to=e1.id,
@@ -60,7 +77,6 @@ def test_dashboard_counts_overdue_and_zero_task_employee(
                 priority=TaskPriority.MEDIUM,
                 due_date=today - timedelta(days=1),
             ),
-            # Past-due Completed -> must NOT count as overdue
             Task(
                 project_id=p1.id,
                 assigned_to=None,
@@ -70,7 +86,6 @@ def test_dashboard_counts_overdue_and_zero_task_employee(
                 priority=TaskPriority.LOW,
                 due_date=today - timedelta(days=3),
             ),
-            # Due today -> must NOT count as overdue
             Task(
                 project_id=p1.id,
                 assigned_to=None,
@@ -84,7 +99,7 @@ def test_dashboard_counts_overdue_and_zero_task_employee(
     )
     db_session.commit()
 
-    resp = client.get("/api/dashboard")
+    resp = auth_client.get("/api/dashboard")
     assert resp.status_code == 200
     assert resp.json() == {
         "total_projects": 2,
@@ -96,6 +111,7 @@ def test_dashboard_counts_overdue_and_zero_task_employee(
         },
         "overdue_tasks": 2,
         "tasks_per_employee": [
+            {"employee_id": test_user.id, "name": test_user.name, "task_count": 0},
             {"employee_id": e1.id, "name": "Aarav", "task_count": 2},
             {"employee_id": e2.id, "name": "Priya", "task_count": 0},
             {"employee_id": None, "name": "Unassigned", "task_count": 2},

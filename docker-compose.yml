@@ -18,6 +18,10 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     depends_on:
       db:
         condition: service_healthy
