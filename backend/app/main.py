@@ -1,11 +1,13 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, dashboard, employees, projects, tasks
+from app.api.routes import auth, dashboard, employees, progress, projects, tasks
 from app.core.exceptions import (
     BusinessValidationError,
     ConflictError,
+    EmailDeliveryError,
     NotFoundError,
+    ServiceUnavailableError,
     UnauthorizedError,
 )
 
@@ -38,9 +40,26 @@ async def handle_business_validation(
     return JSONResponse(status_code=422, content={"detail": exc.message})
 
 
+@app.exception_handler(EmailDeliveryError)
+async def handle_email_delivery_error(
+    _request: Request,
+    exc: EmailDeliveryError,
+) -> JSONResponse:
+    return JSONResponse(status_code=502, content={"detail": exc.message})
+
+
+@app.exception_handler(ServiceUnavailableError)
+async def handle_service_unavailable(
+    _request: Request,
+    exc: ServiceUnavailableError,
+) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": exc.message})
+
+
 # All routes live under /api so the Next.js rewrite keeps the /api prefix.
 app.include_router(auth.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
+app.include_router(progress.router, prefix="/api")
 app.include_router(employees.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")

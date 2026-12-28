@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     demo_user_password: str = ""
     cookie_secure: bool = False
 
+    # Optional SMTP settings (app works without them; reminders return 503 if unset).
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+
     def get_database_url(self) -> str:
         """Return DATABASE_URL if set; otherwise build it safely from POSTGRES_* values."""
         if self.database_url:
@@ -54,6 +60,14 @@ class Settings(BaseSettings):
                 "DEMO_USER_PASSWORD must be set in .env and be at least 8 characters long."
             )
         return password
+
+    def is_smtp_configured(self) -> bool:
+        return bool(
+            self.smtp_host.strip()
+            and self.smtp_port > 0
+            and self.smtp_user.strip()
+            and self.smtp_password.strip()
+        )
 
 
 @lru_cache

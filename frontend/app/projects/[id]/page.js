@@ -31,6 +31,8 @@ export default function ProjectDetailPage() {
   const [loadingTasks, setLoadingTasks] = useState(false);
   const [tasksError, setTasksError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
+  const [remindingTaskId, setRemindingTaskId] = useState(null);
 
   // Filters, search, and sort
   const [search, setSearch] = useState("");
@@ -243,11 +245,33 @@ export default function ProjectDetailPage() {
     if (!confirmed) return;
 
     setActionError("");
+    setActionSuccess("");
     try {
       await apiRequest(`/tasks/${task.id}`, { method: "DELETE" });
       await loadTasks();
     } catch (err) {
       setActionError(err.message || "Could not delete task.");
+    }
+  }
+
+  async function handleSendReminder(task) {
+    const assignee = employees.find((emp) => emp.id === task.assigned_to);
+    const recipientLabel = assignee ? assignee.name : "the assigned employee";
+    const confirmed = window.confirm(
+      `Send an overdue reminder email to ${recipientLabel} for "${task.title}"?`
+    );
+    if (!confirmed) return;
+
+    setActionError("");
+    setActionSuccess("");
+    setRemindingTaskId(task.id);
+    try {
+      const result = await apiRequest(`/tasks/${task.id}/remind`, { method: "POST" });
+      setActionSuccess(result?.detail || "Reminder email sent.");
+    } catch (err) {
+      setActionError(err.message || "Could not send reminder email.");
+    } finally {
+      setRemindingTaskId(null);
     }
   }
 
@@ -356,6 +380,11 @@ export default function ProjectDetailPage() {
         )}
       </div>
 
+      {actionSuccess && (
+        <p className={styles.formSuccess} role="status">
+          {actionSuccess}
+        </p>
+      )}
       {actionError && <p className="formError" role="alert">{actionError}</p>}
 
       <div className={styles.tasksHeader}>
@@ -635,6 +664,16 @@ export default function ProjectDetailPage() {
                   </td>
                   <td className={styles.actionsCol}>
                     <div className={styles.rowActions}>
+                      {task.is_overdue && task.assigned_to !== null && (
+                        <button
+                          type="button"
+                          className="btn btnSmall"
+                          disabled={remindingTaskId === task.id}
+                          onClick={() => handleSendReminder(task)}
+                        >
+                          {remindingTaskId === task.id ? "Sending..." : "Send reminder"}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn btnSmall"

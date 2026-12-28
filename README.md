@@ -72,6 +72,7 @@ project-task-manager/
 │   │   ├── page.js                  # Dashboard (/)
 │   │   ├── projects/page.js         # Projects list & create (/projects)
 │   │   ├── projects/[id]/page.js    # Project detail & task table (/projects/[id])
+│   │   ├── progress/page.js         # Weekly/Monthly progress charts (/progress)
 │   │   ├── employees/page.js        # Employees list & add (/employees)
 │   │   ├── layout.js                # Shared root layout using AuthShell
 │   │   └── globals.css              # Base palette, layout, table, and form styles
@@ -120,6 +121,7 @@ erDiagram
         task_status status "Todo | In Progress | Completed, INDEX"
         task_priority priority "Low | Medium | High"
         date due_date "NULL"
+        timestamptz completed_at "NULL (set on Completed, cleared if reopened)"
         timestamptz created_at "NOT NULL"
         timestamptz updated_at "NOT NULL"
     }
@@ -168,6 +170,10 @@ Copy `.env.example` to `.env` and replace the placeholder values. Never commit `
 | `SECRET_KEY` | Random secret used to sign JWT session cookies |
 | `DEMO_USER_PASSWORD` | Password (min 8 chars) assigned to the 4 seeded employees |
 | `COOKIE_SECURE` | `false` for local HTTP / SSH tunnel; set `true` behind HTTPS |
+| `SMTP_HOST` | Optional Gmail SMTP host (`smtp.gmail.com`) for overdue reminders |
+| `SMTP_PORT` | Optional SMTP port (`587`, STARTTLS) |
+| `SMTP_USER` | Optional sender email address (never commit real email/password) |
+| `SMTP_PASSWORD` | Optional Gmail App Password (app still works without email settings) |
 | `BACKEND_INTERNAL_URL` | Next.js rewrite target (`http://backend:8000`) |
 
 ## API Reference
@@ -186,6 +192,11 @@ Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an 
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/dashboard` | Returns `total_projects`, `total_tasks`, `status_counts` (`todo`, `in_progress`, `completed`), `overdue_tasks`, and `tasks_per_employee` (including zero-task employees and `Unassigned`). |
+
+### Progress
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/progress` | Returns tasks created and completed for the last 8 weeks and last 6 months (`Asia/Kolkata`), plus per-person totals (`total`, `completed`, `in_progress`, `todo`, `overdue`, including zero-task employees and `Unassigned`). |
 
 ### Employees
 | Method | Path | Description |
@@ -212,6 +223,7 @@ Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an 
 | `GET` | `/api/tasks/{task_id}` | Get one task including calculated `is_overdue` (`404` if missing). |
 | `PATCH` | `/api/tasks/{task_id}` | Partial update: edit details, change status, assign/reassign/unassign (`assigned_to: null`), update due date (`200`, `404`, `422`). |
 | `DELETE` | `/api/tasks/{task_id}` | Delete task (`204`, `404`). |
+| `POST` | `/api/tasks/{task_id}/remind` | Send an overdue email reminder via Gmail SMTP (`STARTTLS`) to the assignee stored in the database. Requires login; returns `404` missing task, `422` not overdue or unassigned, `503` SMTP not configured, `502` mail send failure. |
 
 **Query parameters on `GET /api/tasks` and `GET /api/projects/{project_id}/tasks`** (combinable):
 - `status`: `Todo`, `In Progress`, or `Completed`

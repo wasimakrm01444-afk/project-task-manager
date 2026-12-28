@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
 from app.core.dates import calculate_is_overdue, get_today_ist
 from app.core.exceptions import BusinessValidationError, NotFoundError
+from app.core.mailer import send_task_reminder_email
 from app.models.enums import TaskStatus
 from app.models.task import Task
 from app.repositories.employee_repository import EmployeeRepository
@@ -30,6 +31,7 @@ class TaskService:
             priority=task.priority,
             due_date=task.due_date,
             is_overdue=calculate_is_overdue(task.due_date, task.status, today=today),
+            completed_at=task.completed_at,
             created_at=task.created_at,
             updated_at=task.updated_at,
         )
@@ -126,6 +128,7 @@ class TaskService:
             status=data.status,
             priority=data.priority,
             due_date=data.due_date,
+            completed_at=datetime.now(timezone.utc) if data.status == TaskStatus.COMPLETED else None,
         )
         self.repo.add(task)
         self.db.commit()
@@ -144,9 +147,16 @@ class TaskService:
         if "due_date" in changes and changes["due_date"] != task.due_date:
             self._validate_due_date_not_past(changes["due_date"], today)
 
+        previous_status = task.status
         for field_name in ("assigned_to", "title", "description", "status", "priority", "due_date"):
             if field_name in changes:
                 setattr(task, field_name, changes[field_name])
+
+        if "status" in changes and task.status != previous_status:
+            if task.status == TaskStatus.COMPLETED:
+                task.completed_at = datetime.now(timezone.utc)
+            elif previous_status == TaskStatus.COMPLETED:
+                task.completed_at = None
 
         self.db.commit()
         self.db.refresh(task)
@@ -156,3 +166,36 @@ class TaskService:
         task = self._get_task_or_404(task_id)
         self.repo.delete(task)
         self.db.commit()
+
+    def send_overdue_reminder(self, task_id: int) -> dict[str, str]:
+        task = self._get_task_or_404(task_id)
+        today = get_today_ist()
+
+        if not calculate_is_overdue(task.due_date, task.status, today=today):
+            raise BusinessValidationError(
+                "Reminders can only be sent for overdue tasks."
+            )
+
+        if task.assigned_to is None:
+            raise BusinessValidationError(
+                "Cannot send a reminder because this task is unassigned."
+            )
+
+        employee = self.employee_repo.get_by_id(task.assigned_to)
+        if employee is None:
+            raise BusinessValidationError(
+                "Cannot send a reminder because the assigned employee was not found."
+            )
+
+        project = self.project_repo.get_by_id(task.project_id)
+        project_name = project.name if project is not None else "Unknown project"
+
+        # Recipient always comes from the database, never from the HTTP request.
+        send_task_reminder_email(
+            recipient_email=employee.email,
+            recipient_name=employee.name,
+            task_title=task.title,
+            project_name=project_name,
+            due_date=task.due_date,
+        )
+        return {"detail": f"Reminder email sent to {employee.name}."}

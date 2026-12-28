@@ -9,6 +9,7 @@ import styles from "./Navbar.module.css";
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard" },
   { href: "/projects", label: "Projects" },
+  { href: "/progress", label: "Progress" },
   { href: "/employees", label: "Employees" },
 ];
 

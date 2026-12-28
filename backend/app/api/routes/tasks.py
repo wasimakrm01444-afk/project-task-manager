@@ -63,3 +63,8 @@ def update_task(
 def delete_task(task_id: int, db: Session = Depends(get_db)) -> Response:
     TaskService(db).delete_task(task_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{task_id}/remind")
+def send_task_reminder(task_id: int, db: Session = Depends(get_db)) -> dict[str, str]:
+    return TaskService(db).send_overdue_reminder(task_id)

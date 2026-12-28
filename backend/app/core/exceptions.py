@@ -20,3 +20,11 @@ class ConflictError(AppError):
 
 class BusinessValidationError(AppError):
     """Raised when a business rule check fails (maps to HTTP 422)."""
+
+
+class ServiceUnavailableError(AppError):
+    """Raised when an optional external service is not configured (maps to HTTP 503)."""
+
+
+class EmailDeliveryError(AppError):
+    """Raised when sending an email fails (maps to HTTP 502)."""

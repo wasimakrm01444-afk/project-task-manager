@@ -86,5 +86,6 @@ class TaskResponse(BaseModel):
     priority: TaskPriority
     due_date: date | None
     is_overdue: bool
+    completed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

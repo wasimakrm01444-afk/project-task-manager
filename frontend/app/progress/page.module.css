@@ -1,0 +1,207 @@
+.chartCard {
+  margin-bottom: 28px;
+  border-left: 5px solid #2563eb;
+}
+
+.chartHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.chartHeader h2 {
+  margin-bottom: 6px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.createdSwatch {
+  background: #2563eb;
+}
+
+.completedSwatch {
+  background: #16a34a;
+}
+
+.toggleGroup {
+  display: inline-flex;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.toggleBtn {
+  padding: 7px 14px;
+  border: none;
+  background: #ffffff;
+  color: #1e293b;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggleBtn + .toggleBtn {
+  border-left: 1px solid #94a3b8;
+}
+
+.toggleBtn:hover:not(.toggleActive) {
+  background: #f1f5f9;
+}
+
+.toggleActive {
+  background: #14213d;
+  color: #ffffff;
+}
+
+.emptyInline {
+  margin: 0;
+  padding: 28px 16px;
+  text-align: center;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+
+.chartScroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 560px;
+  padding: 22px 10px 8px;
+  border-bottom: 2px solid #94a3b8;
+}
+
+.bucket {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.barsArea {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  height: 186px;
+}
+
+.barColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 24px;
+}
+
+.barValue {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.bar {
+  width: 22px;
+  border-radius: 3px 3px 0 0;
+}
+
+.createdBar {
+  background: #2563eb;
+}
+
+.completedBar {
+  background: #16a34a;
+}
+
+.bucketLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.personTable {
+  min-width: 680px;
+}
+
+.personName {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.unassigned {
+  color: #475569;
+  font-style: italic;
+}
+
+.progressCol {
+  min-width: 210px;
+}
+
+.progressWrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.progressTrack {
+  flex: 1;
+  height: 12px;
+  background: #e2e8f0;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: #16a34a;
+}
+
+.progressText {
+  width: 40px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.numCol {
+  width: 96px;
+  text-align: right;
+  font-weight: 600;
+}
+
+.overdueNum {
+  color: #b91c1c;
+}

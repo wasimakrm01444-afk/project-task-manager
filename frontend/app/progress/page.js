@@ -1,0 +1,227 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import StateMessage from "../../components/StateMessage";
+import { apiRequest } from "../../lib/api";
+import styles from "./page.module.css";
+
+export default function ProgressPage() {
+  const [data, setData] = useState(null);
+  const [mode, setMode] = useState("weekly");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadProgress = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await apiRequest("/progress");
+      setData(result);
+    } catch (err) {
+      setError(err.message || "Could not load progress data.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProgress();
+  }, [loadProgress]);
+
+  if (loading) {
+    return (
+      <section>
+        <div className="pageHeader">
+          <div>
+            <h1 className="pageTitle">Progress</h1>
+          </div>
+        </div>
+        <StateMessage kind="loading" message="Loading progress data..." />
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section>
+        <div className="pageHeader">
+          <div>
+            <h1 className="pageTitle">Progress</h1>
+          </div>
+        </div>
+        <StateMessage
+          kind="error"
+          title="Unable to load progress"
+          message={error}
+          onRetry={loadProgress}
+        />
+      </section>
+    );
+  }
+
+  const buckets = mode === "weekly" ? data?.weekly || [] : data?.monthly || [];
+  const people = data?.per_employee || [];
+  const maxBucketValue = Math.max(
+    1,
+    ...buckets.map((b) => Math.max(b.created, b.completed))
+  );
+  const hasAnyChartActivity = buckets.some((b) => b.created > 0 || b.completed > 0);
+  const hasAnyTasks = people.some((p) => p.total > 0);
+
+  return (
+    <section>
+      <div className="pageHeader">
+        <div>
+          <h1 className="pageTitle">Progress</h1>
+          <p className="pageSubtitle">
+            Tasks created and completed over time (Asia/Kolkata) and completion per person.
+          </p>
+        </div>
+      </div>
+
+      <div className={`card ${styles.chartCard}`}>
+        <div className={styles.chartHeader}>
+          <div>
+            <h2 className="sectionTitle">
+              {mode === "weekly" ? "Last 8 Weeks" : "Last 6 Months"}
+            </h2>
+            <div className={styles.legend}>
+              <span className={styles.legendItem}>
+                <span className={`${styles.swatch} ${styles.createdSwatch}`} />
+                Created
+              </span>
+              <span className={styles.legendItem}>
+                <span className={`${styles.swatch} ${styles.completedSwatch}`} />
+                Completed
+              </span>
+            </div>
+          </div>
+
+          <div className={styles.toggleGroup} role="group" aria-label="Chart period">
+            <button
+              type="button"
+              className={`${styles.toggleBtn} ${mode === "weekly" ? styles.toggleActive : ""}`}
+              onClick={() => setMode("weekly")}
+            >
+              Weekly
+            </button>
+            <button
+              type="button"
+              className={`${styles.toggleBtn} ${mode === "monthly" ? styles.toggleActive : ""}`}
+              onClick={() => setMode("monthly")}
+            >
+              Monthly
+            </button>
+          </div>
+        </div>
+
+        {!hasAnyChartActivity ? (
+          <p className={styles.emptyInline}>
+            No tasks were created or completed during this period.
+          </p>
+        ) : (
+          <div className={styles.chartScroll}>
+            <div className={styles.chart}>
+              {buckets.map((bucket) => {
+                const createdHeight = Math.round((bucket.created / maxBucketValue) * 160);
+                const completedHeight = Math.round((bucket.completed / maxBucketValue) * 160);
+                return (
+                  <div
+                    key={bucket.period_start}
+                    className={styles.bucket}
+                    title={`${bucket.period_start} to ${bucket.period_end}`}
+                  >
+                    <div className={styles.barsArea}>
+                      <div className={styles.barColumn}>
+                        <span className={styles.barValue}>{bucket.created}</span>
+                        <div
+                          className={`${styles.bar} ${styles.createdBar}`}
+                          style={{ height: `${bucket.created > 0 ? Math.max(createdHeight, 6) : 2}px` }}
+                        />
+                      </div>
+                      <div className={styles.barColumn}>
+                        <span className={styles.barValue}>{bucket.completed}</span>
+                        <div
+                          className={`${styles.bar} ${styles.completedBar}`}
+                          style={{
+                            height: `${bucket.completed > 0 ? Math.max(completedHeight, 6) : 2}px`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <span className={styles.bucketLabel}>{bucket.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <h2 className="sectionTitle">Progress per Person</h2>
+      {!hasAnyTasks && people.length === 0 ? (
+        <StateMessage message="No employees or tasks found." />
+      ) : (
+        <div className="tableWrap">
+          <table className={`table ${styles.personTable}`}>
+            <thead>
+              <tr>
+                <th>Person</th>
+                <th className={styles.progressCol}>Completion</th>
+                <th className={styles.numCol}>Total</th>
+                <th className={styles.numCol}>Completed</th>
+                <th className={styles.numCol}>In Progress</th>
+                <th className={styles.numCol}>Todo</th>
+                <th className={styles.numCol}>Overdue</th>
+              </tr>
+            </thead>
+            <tbody>
+              {people.map((person) => {
+                const percent =
+                  person.total > 0 ? Math.round((person.completed / person.total) * 100) : 0;
+                return (
+                  <tr key={person.employee_id === null ? "unassigned" : person.employee_id}>
+                    <td>
+                      {person.employee_id === null ? (
+                        <span className={styles.unassigned}>{person.name}</span>
+                      ) : (
+                        <span className={styles.personName}>{person.name}</span>
+                      )}
+                    </td>
+                    <td className={styles.progressCol}>
+                      <div className={styles.progressWrap}>
+                        <div
+                          className={styles.progressTrack}
+                          role="progressbar"
+                          aria-valuenow={percent}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${person.name} completion`}
+                        >
+                          <div
+                            className={styles.progressFill}
+                            style={{ width: `${percent}%` }}
+                          />
+                        </div>
+                        <span className={styles.progressText}>
+                          {person.total > 0 ? `${percent}%` : "0%"}
+                        </span>
+                      </div>
+                    </td>
+                    <td className={styles.numCol}>{person.total}</td>
+                    <td className={styles.numCol}>{person.completed}</td>
+                    <td className={styles.numCol}>{person.in_progress}</td>
+                    <td className={styles.numCol}>{person.todo}</td>
+                    <td className={`${styles.numCol} ${person.overdue > 0 ? styles.overdueNum : ""}`}>
+                      {person.overdue}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
