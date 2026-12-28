@@ -1,7 +1,12 @@
+from datetime import date, timedelta
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.employee import Employee
+from app.models.enums import TaskStatus
+from app.models.project import Project
+from app.models.task import Task
 from app.repositories.base import BaseRepository
 
 
@@ -20,3 +25,48 @@ class EmployeeRepository(BaseRepository[Employee]):
     def list_all(self) -> list[Employee]:
         stmt = select(Employee).order_by(Employee.id.asc())
         return list(self.db.scalars(stmt).all())
+
+    def get_alert_counts(self, today: date) -> dict[int, tuple[int, int]]:
+        """Return {employee_id: (overdue_count, due_soon_count)} for non-Completed tasks."""
+        due_soon_end = today + timedelta(days=2)
+        stmt = select(Task.assigned_to, Task.due_date).where(
+            Task.assigned_to.is_not(None),
+            Task.due_date.is_not(None),
+            Task.status != TaskStatus.COMPLETED,
+            Task.due_date <= due_soon_end,
+        )
+        counts: dict[int, list[int]] = {}
+        for emp_id, due_date in self.db.execute(stmt).all():
+            bucket = counts.setdefault(emp_id, [0, 0])
+            if due_date < today:
+                bucket[0] += 1
+            elif due_date <= due_soon_end:
+                bucket[1] += 1
+        return {emp_id: (pair[0], pair[1]) for emp_id, pair in counts.items()}
+
+    def list_alert_tasks(
+        self,
+        employee_id: int,
+        today: date,
+    ) -> tuple[list[tuple[str, str, date]], list[tuple[str, str, date]]]:
+        """Return (overdue_tasks, due_soon_tasks) as (title, project_name, due_date)."""
+        due_soon_end = today + timedelta(days=2)
+        stmt = (
+            select(Task.title, Project.name, Task.due_date)
+            .join(Project, Project.id == Task.project_id)
+            .where(
+                Task.assigned_to == employee_id,
+                Task.due_date.is_not(None),
+                Task.status != TaskStatus.COMPLETED,
+                Task.due_date <= due_soon_end,
+            )
+            .order_by(Task.due_date.asc(), Task.id.asc())
+        )
+        overdue: list[tuple[str, str, date]] = []
+        due_soon: list[tuple[str, str, date]] = []
+        for title, project_name, due_date in self.db.execute(stmt).all():
+            if due_date < today:
+                overdue.append((title, project_name, due_date))
+            else:
+                due_soon.append((title, project_name, due_date))
+        return overdue, due_soon

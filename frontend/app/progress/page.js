@@ -5,6 +5,115 @@ import StateMessage from "../../components/StateMessage";
 import { apiRequest } from "../../lib/api";
 import styles from "./page.module.css";
 
+function polarToCartesian(cx, cy, radius, angleDeg) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + radius * Math.cos(rad),
+    y: cy + radius * Math.sin(rad),
+  };
+}
+
+function describeSlice(cx, cy, radius, startAngle, endAngle) {
+  const start = polarToCartesian(cx, cy, radius, endAngle);
+  const end = polarToCartesian(cx, cy, radius, startAngle);
+  const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0;
+  return [
+    `M ${cx} ${cy}`,
+    `L ${start.x} ${start.y}`,
+    `A ${radius} ${radius} 0 ${largeArcFlag} 0 ${end.x} ${end.y}`,
+    "Z",
+  ].join(" ");
+}
+
+function StatusPieChart({ statusCounts }) {
+  const items = [
+    { key: "todo", label: "Todo", count: statusCounts?.todo || 0, color: "#64748b" },
+    {
+      key: "in_progress",
+      label: "In Progress",
+      count: statusCounts?.in_progress || 0,
+      color: "#d97706",
+    },
+    {
+      key: "completed",
+      label: "Completed",
+      count: statusCounts?.completed || 0,
+      color: "#16a34a",
+    },
+  ];
+
+  const total = items.reduce((sum, item) => sum + item.count, 0);
+  const nonZero = items.filter((item) => item.count > 0);
+  const cx = 100;
+  const cy = 100;
+  const radius = 84;
+
+  let currentAngle = 0;
+  const slices = nonZero.map((item) => {
+    const sliceAngle = (item.count / total) * 360;
+    const startAngle = currentAngle;
+    const endAngle = currentAngle + sliceAngle;
+    currentAngle = endAngle;
+    return { ...item, startAngle, endAngle };
+  });
+
+  return (
+    <div className={styles.pieLayout}>
+      <div className={styles.pieSvgWrap}>
+        <svg
+          viewBox="0 0 200 200"
+          className={styles.pieSvg}
+          role="img"
+          aria-label={
+            total === 0
+              ? "Task status pie chart: no tasks"
+              : `Task status pie chart: ${items.map((i) => `${i.label} ${i.count}`).join(", ")}`
+          }
+        >
+          {total === 0 ? (
+            <>
+              <circle cx={cx} cy={cy} r={radius} fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="2" />
+              <text x={cx} y={cy + 5} textAnchor="middle" className={styles.pieEmptyText}>
+                0 tasks
+              </text>
+            </>
+          ) : nonZero.length === 1 ? (
+            <circle cx={cx} cy={cy} r={radius} fill={nonZero[0].color} />
+          ) : (
+            slices.map((slice) => (
+              <path
+                key={slice.key}
+                d={describeSlice(cx, cy, radius, slice.startAngle, slice.endAngle)}
+                fill={slice.color}
+                stroke="#ffffff"
+                strokeWidth="2"
+              />
+            ))
+          )}
+        </svg>
+      </div>
+
+      <div className={styles.pieLegend}>
+        <div className={styles.pieTotal}>Total tasks: {total}</div>
+        {items.map((item) => {
+          const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
+          return (
+            <div key={item.key} className={styles.pieLegendRow}>
+              <span className={styles.pieLegendLeft}>
+                <span className={styles.swatch} style={{ backgroundColor: item.color }} />
+                <span>{item.label}</span>
+              </span>
+              <span className={styles.pieLegendRight}>
+                <strong>{item.count}</strong> ({pct}%)
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function ProgressPage() {
   const [data, setData] = useState(null);
   const [mode, setMode] = useState("weekly");
@@ -61,6 +170,7 @@ export default function ProgressPage() {
 
   const buckets = mode === "weekly" ? data?.weekly || [] : data?.monthly || [];
   const people = data?.per_employee || [];
+  const statusCounts = data?.status_counts || { todo: 0, in_progress: 0, completed: 0 };
   const maxBucketValue = Math.max(
     1,
     ...buckets.map((b) => Math.max(b.created, b.completed))
@@ -74,88 +184,100 @@ export default function ProgressPage() {
         <div>
           <h1 className="pageTitle">Progress</h1>
           <p className="pageSubtitle">
-            Tasks created and completed over time (Asia/Kolkata) and completion per person.
+            Tasks created and completed over time (Asia/Kolkata), status split, and completion per
+            person.
           </p>
         </div>
       </div>
 
-      <div className={`card ${styles.chartCard}`}>
-        <div className={styles.chartHeader}>
-          <div>
-            <h2 className="sectionTitle">
-              {mode === "weekly" ? "Last 8 Weeks" : "Last 6 Months"}
-            </h2>
-            <div className={styles.legend}>
-              <span className={styles.legendItem}>
-                <span className={`${styles.swatch} ${styles.createdSwatch}`} />
-                Created
-              </span>
-              <span className={styles.legendItem}>
-                <span className={`${styles.swatch} ${styles.completedSwatch}`} />
-                Completed
-              </span>
+      <div className={styles.topGrid}>
+        <div className={`card ${styles.chartCard}`}>
+          <div className={styles.chartHeader}>
+            <div>
+              <h2 className="sectionTitle">
+                {mode === "weekly" ? "Last 8 Weeks" : "Last 6 Months"}
+              </h2>
+              <div className={styles.legend}>
+                <span className={styles.legendItem}>
+                  <span className={`${styles.swatch} ${styles.createdSwatch}`} />
+                  Created
+                </span>
+                <span className={styles.legendItem}>
+                  <span className={`${styles.swatch} ${styles.completedSwatch}`} />
+                  Completed
+                </span>
+              </div>
+            </div>
+
+            <div className={styles.toggleGroup} role="group" aria-label="Chart period">
+              <button
+                type="button"
+                className={`${styles.toggleBtn} ${mode === "weekly" ? styles.toggleActive : ""}`}
+                onClick={() => setMode("weekly")}
+              >
+                Weekly
+              </button>
+              <button
+                type="button"
+                className={`${styles.toggleBtn} ${mode === "monthly" ? styles.toggleActive : ""}`}
+                onClick={() => setMode("monthly")}
+              >
+                Monthly
+              </button>
             </div>
           </div>
 
-          <div className={styles.toggleGroup} role="group" aria-label="Chart period">
-            <button
-              type="button"
-              className={`${styles.toggleBtn} ${mode === "weekly" ? styles.toggleActive : ""}`}
-              onClick={() => setMode("weekly")}
-            >
-              Weekly
-            </button>
-            <button
-              type="button"
-              className={`${styles.toggleBtn} ${mode === "monthly" ? styles.toggleActive : ""}`}
-              onClick={() => setMode("monthly")}
-            >
-              Monthly
-            </button>
-          </div>
+          {!hasAnyChartActivity ? (
+            <p className={styles.emptyInline}>
+              No tasks were created or completed during this period.
+            </p>
+          ) : (
+            <div className={styles.chartScroll}>
+              <div className={styles.chart}>
+                {buckets.map((bucket) => {
+                  const createdHeight = Math.round((bucket.created / maxBucketValue) * 160);
+                  const completedHeight = Math.round((bucket.completed / maxBucketValue) * 160);
+                  return (
+                    <div
+                      key={bucket.period_start}
+                      className={styles.bucket}
+                      title={`${bucket.period_start} to ${bucket.period_end}`}
+                    >
+                      <div className={styles.barsArea}>
+                        <div className={styles.barColumn}>
+                          <span className={styles.barValue}>{bucket.created}</span>
+                          <div
+                            className={`${styles.bar} ${styles.createdBar}`}
+                            style={{
+                              height: `${bucket.created > 0 ? Math.max(createdHeight, 6) : 2}px`,
+                            }}
+                          />
+                        </div>
+                        <div className={styles.barColumn}>
+                          <span className={styles.barValue}>{bucket.completed}</span>
+                          <div
+                            className={`${styles.bar} ${styles.completedBar}`}
+                            style={{
+                              height: `${
+                                bucket.completed > 0 ? Math.max(completedHeight, 6) : 2
+                              }px`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <span className={styles.bucketLabel}>{bucket.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
-        {!hasAnyChartActivity ? (
-          <p className={styles.emptyInline}>
-            No tasks were created or completed during this period.
-          </p>
-        ) : (
-          <div className={styles.chartScroll}>
-            <div className={styles.chart}>
-              {buckets.map((bucket) => {
-                const createdHeight = Math.round((bucket.created / maxBucketValue) * 160);
-                const completedHeight = Math.round((bucket.completed / maxBucketValue) * 160);
-                return (
-                  <div
-                    key={bucket.period_start}
-                    className={styles.bucket}
-                    title={`${bucket.period_start} to ${bucket.period_end}`}
-                  >
-                    <div className={styles.barsArea}>
-                      <div className={styles.barColumn}>
-                        <span className={styles.barValue}>{bucket.created}</span>
-                        <div
-                          className={`${styles.bar} ${styles.createdBar}`}
-                          style={{ height: `${bucket.created > 0 ? Math.max(createdHeight, 6) : 2}px` }}
-                        />
-                      </div>
-                      <div className={styles.barColumn}>
-                        <span className={styles.barValue}>{bucket.completed}</span>
-                        <div
-                          className={`${styles.bar} ${styles.completedBar}`}
-                          style={{
-                            height: `${bucket.completed > 0 ? Math.max(completedHeight, 6) : 2}px`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <span className={styles.bucketLabel}>{bucket.label}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <div className={`card ${styles.pieCard}`}>
+          <h2 className="sectionTitle">Tasks by Status</h2>
+          <StatusPieChart statusCounts={statusCounts} />
+        </div>
       </div>
 
       <h2 className="sectionTitle">Progress per Person</h2>

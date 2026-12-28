@@ -1,6 +1,78 @@
-.chartCard {
+.topGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  gap: 20px;
   margin-bottom: 28px;
+}
+
+.chartCard {
   border-left: 5px solid #2563eb;
+}
+
+.pieCard {
+  border-left: 5px solid #14213d;
+  display: flex;
+  flex-direction: column;
+}
+
+.pieLayout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin-top: 4px;
+}
+
+.pieSvgWrap {
+  width: 190px;
+  height: 190px;
+}
+
+.pieSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pieEmptyText {
+  fill: #475569;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pieLegend {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pieTotal {
+  font-size: 13px;
+  font-weight: 700;
+  color: #14213d;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.pieLegendRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.pieLegendLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pieLegendRight {
+  white-space: nowrap;
+  color: #0f172a;
 }
 
 .chartHeader {
@@ -94,7 +166,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  min-width: 560px;
+  min-width: 520px;
   padding: 22px 10px 8px;
   border-bottom: 2px solid #94a3b8;
 }
@@ -204,4 +276,10 @@
 
 .overdueNum {
   color: #b91c1c;
+}
+
+@media (max-width: 900px) {
+  .topGrid {
+    grid-template-columns: 1fr;
+  }
 }

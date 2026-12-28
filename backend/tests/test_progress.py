@@ -67,6 +67,7 @@ def test_progress_empty_data(auth_client: TestClient, test_user: Employee) -> No
 
     assert len(body["weekly"]) == 8
     assert len(body["monthly"]) == 6
+    assert body["status_counts"] == {"todo": 0, "in_progress": 0, "completed": 0}
     assert all(b["created"] == 0 and b["completed"] == 0 for b in body["weekly"])
     assert all(b["created"] == 0 and b["completed"] == 0 for b in body["monthly"])
     assert body["per_employee"] == [
@@ -182,6 +183,7 @@ def test_progress_weekly_monthly_ist_and_per_employee(
     current_month = body["monthly"][-1]
     assert current_month["completed"] == 1
     assert sum(m["created"] for m in body["monthly"]) == 3
+    assert body["status_counts"] == {"todo": 1, "in_progress": 1, "completed": 1}
 
     by_name = {row["name"]: row for row in body["per_employee"]}
     assert by_name[test_user.name] == {

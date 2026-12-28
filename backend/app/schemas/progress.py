@@ -1,5 +1,7 @@
 from pydantic import BaseModel
 
+from app.schemas.dashboard import StatusCounts
+
 
 class ProgressBucket(BaseModel):
     label: str
@@ -22,4 +24,5 @@ class EmployeeProgress(BaseModel):
 class ProgressResponse(BaseModel):
     weekly: list[ProgressBucket]
     monthly: list[ProgressBucket]
+    status_counts: StatusCounts
     per_employee: list[EmployeeProgress]

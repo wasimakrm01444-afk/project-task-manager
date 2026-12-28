@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.database import get_db
-from app.schemas.employee import EmployeeCreate, EmployeeResponse
+from app.schemas.employee import EmployeeAlertRequest, EmployeeCreate, EmployeeResponse
 from app.services.employee_service import EmployeeService
 
 router = APIRouter(
@@ -29,3 +29,12 @@ def create_employee(
     db: Session = Depends(get_db),
 ) -> EmployeeResponse:
     return EmployeeService(db).create_employee(payload)
+
+
+@router.post("/{employee_id}/alert")
+def send_employee_alert(
+    employee_id: int,
+    payload: EmployeeAlertRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    return EmployeeService(db).send_alert(employee_id, payload)

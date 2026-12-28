@@ -196,14 +196,15 @@ Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an 
 ### Progress
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/progress` | Returns tasks created and completed for the last 8 weeks and last 6 months (`Asia/Kolkata`), plus per-person totals (`total`, `completed`, `in_progress`, `todo`, `overdue`, including zero-task employees and `Unassigned`). |
+| `GET` | `/api/progress` | Returns tasks created and completed for the last 8 weeks and last 6 months (`Asia/Kolkata`), `status_counts` (`todo`, `in_progress`, `completed`) for the SVG pie chart, and per-person totals (`total`, `completed`, `in_progress`, `todo`, `overdue`, including zero-task employees and `Unassigned`). |
 
 ### Employees
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/employees` | List all employees (never returns `password_hash`). |
+| `GET` | `/api/employees` | List all employees including dynamic `overdue_count` and `due_soon_count` (within 2 days, not Completed). Never returns `password_hash`. |
 | `GET` | `/api/employees/{employee_id}` | Get one employee (`404` if missing). |
 | `POST` | `/api/employees` | Create employee with `name`, unique `username`, unique `email`, `role`, and `password` (min 8 chars, bcrypt-hashed). Returns `201`, `409` duplicate username/email, `422` validation error. |
+| `POST` | `/api/employees/{employee_id}/alert` | Email the employee (recipient read from DB) with a required custom message (max 500 chars) and their overdue + due-within-2-days tasks via Gmail SMTP (`STARTTLS`). Returns `404` missing employee, `422` invalid message or no alertable tasks, `503` SMTP not configured, `502` mail send failure. |
 
 ### Projects
 | Method | Path | Description |

@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.dates import calculate_is_overdue
 from app.models.enums import TaskStatus
 from app.repositories.progress_repository import ProgressRepository
+from app.schemas.dashboard import StatusCounts
 from app.schemas.progress import EmployeeProgress, ProgressBucket, ProgressResponse
 
 
@@ -87,6 +88,10 @@ class ProgressService:
             overdue=0,
         )
 
+        todo_total = 0
+        in_progress_total = 0
+        completed_total = 0
+
         for task in tasks:
             created_day = _to_local_date(task.created_at, tz)
             if created_day is not None:
@@ -111,10 +116,13 @@ class ProgressService:
             row.total += 1
             if task.status == TaskStatus.COMPLETED:
                 row.completed += 1
+                completed_total += 1
             elif task.status == TaskStatus.IN_PROGRESS:
                 row.in_progress += 1
+                in_progress_total += 1
             else:
                 row.todo += 1
+                todo_total += 1
 
             if calculate_is_overdue(task.due_date, task.status, today=today):
                 row.overdue += 1
@@ -125,5 +133,10 @@ class ProgressService:
         return ProgressResponse(
             weekly=[weekly_map[start] for start in week_starts],
             monthly=[monthly_map[key] for key in month_keys],
+            status_counts=StatusCounts(
+                todo=todo_total,
+                in_progress=in_progress_total,
+                completed=completed_total,
+            ),
             per_employee=employee_list,
         )

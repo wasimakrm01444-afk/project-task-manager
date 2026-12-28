@@ -1,11 +1,13 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.dates import get_today_ist
+from app.core.exceptions import BusinessValidationError, ConflictError, NotFoundError
+from app.core.mailer import send_employee_alert_email
 from app.core.security import hash_password
 from app.models.employee import Employee
 from app.repositories.employee_repository import EmployeeRepository
-from app.schemas.employee import EmployeeCreate
+from app.schemas.employee import EmployeeAlertRequest, EmployeeCreate, EmployeeResponse
 
 
 class EmployeeService:
@@ -13,16 +15,41 @@ class EmployeeService:
         self.db = db
         self.repo = EmployeeRepository(db)
 
-    def list_employees(self) -> list[Employee]:
-        return self.repo.list_all()
+    def _to_response(
+        self,
+        employee: Employee,
+        overdue_count: int = 0,
+        due_soon_count: int = 0,
+    ) -> EmployeeResponse:
+        return EmployeeResponse(
+            id=employee.id,
+            name=employee.name,
+            username=employee.username,
+            email=employee.email,
+            role=employee.role,
+            overdue_count=overdue_count,
+            due_soon_count=due_soon_count,
+            created_at=employee.created_at,
+        )
 
-    def get_employee(self, employee_id: int) -> Employee:
+    def list_employees(self) -> list[EmployeeResponse]:
+        today = get_today_ist()
+        alert_counts = self.repo.get_alert_counts(today)
+        employees = self.repo.list_all()
+        return [
+            self._to_response(emp, *alert_counts.get(emp.id, (0, 0)))
+            for emp in employees
+        ]
+
+    def get_employee(self, employee_id: int) -> EmployeeResponse:
         employee = self.repo.get_by_id(employee_id)
         if employee is None:
             raise NotFoundError(f"Employee with id {employee_id} not found.")
-        return employee
+        today = get_today_ist()
+        alert_counts = self.repo.get_alert_counts(today)
+        return self._to_response(employee, *alert_counts.get(employee.id, (0, 0)))
 
-    def create_employee(self, data: EmployeeCreate) -> Employee:
+    def create_employee(self, data: EmployeeCreate) -> EmployeeResponse:
         normalized_email = str(data.email).strip().lower()
         normalized_username = data.username.strip().lower()
 
@@ -46,4 +73,26 @@ class EmployeeService:
             raise ConflictError("An employee with this username or email already exists.") from exc
 
         self.db.refresh(employee)
-        return employee
+        return self._to_response(employee)
+
+    def send_alert(self, employee_id: int, data: EmployeeAlertRequest) -> dict[str, str]:
+        employee = self.repo.get_by_id(employee_id)
+        if employee is None:
+            raise NotFoundError(f"Employee with id {employee_id} not found.")
+
+        today = get_today_ist()
+        overdue_tasks, due_soon_tasks = self.repo.list_alert_tasks(employee.id, today)
+        if not overdue_tasks and not due_soon_tasks:
+            raise BusinessValidationError(
+                "This employee has no overdue or due-soon tasks to alert about."
+            )
+
+        # Recipient email always comes from the database, never from the request.
+        send_employee_alert_email(
+            recipient_email=employee.email,
+            recipient_name=employee.name,
+            custom_message=data.message,
+            overdue_tasks=overdue_tasks,
+            due_soon_tasks=due_soon_tasks,
+        )
+        return {"detail": f"Alert email sent to {employee.name}."}

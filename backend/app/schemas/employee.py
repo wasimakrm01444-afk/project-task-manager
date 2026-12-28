@@ -54,6 +54,18 @@ class EmployeeCreate(BaseModel):
         return value
 
 
+class EmployeeAlertRequest(BaseModel):
+    message: str = Field(max_length=500)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def validate_message(cls, value: object) -> str:
+        cleaned = _trim_required(value, "Message")
+        if len(cleaned) > 500:
+            raise ValueError("Message cannot exceed 500 characters.")
+        return cleaned
+
+
 class EmployeeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -62,4 +74,6 @@ class EmployeeResponse(BaseModel):
     username: str
     email: str
     role: str
+    overdue_count: int = 0
+    due_soon_count: int = 0
     created_at: datetime
