@@ -68,6 +68,60 @@
   color: #b91c1c;
 }
 
+.quickLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.todoCard {
+  border-left-color: #64748b !important;
+}
+
+.progressCard {
+  border-left-color: #d97706 !important;
+}
+
+.completedCard {
+  border-left-color: #16a34a !important;
+}
+
+.overdueBorder {
+  border-left-color: #dc2626 !important;
+}
+
+.dueSoonCard {
+  border-left-color: #d97706 !important;
+}
+
+.dueSoonValue {
+  color: #b45309;
+}
+
+.myTasksTable {
+  min-width: 680px;
+}
+
+.taskTitle {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.dueCol {
+  white-space: nowrap;
+  color: #1e293b;
+}
+
+.badgeWrap {
+  margin-top: 4px;
+}
+
+.inlineSelect {
+  min-width: 132px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
 .countCol {
   width: 140px;
   text-align: right;

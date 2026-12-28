@@ -3,8 +3,9 @@ from datetime import date, datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.core.dates import calculate_is_overdue, get_today_ist
-from app.core.exceptions import BusinessValidationError, NotFoundError
+from app.core.exceptions import BusinessValidationError, ForbiddenError, NotFoundError
 from app.core.mailer import send_task_reminder_email
+from app.models.employee import Employee
 from app.models.enums import TaskStatus
 from app.models.task import Task
 from app.repositories.employee_repository import EmployeeRepository
@@ -40,9 +41,12 @@ class TaskService:
         if self.project_repo.get_by_id(project_id) is None:
             raise NotFoundError(f"Project with id {project_id} not found.")
 
-    def _ensure_employee_exists(self, employee_id: int) -> None:
-        if self.employee_repo.get_by_id(employee_id) is None:
+    def _ensure_assignable_employee(self, employee_id: int) -> None:
+        employee = self.employee_repo.get_by_id(employee_id)
+        if employee is None:
             raise NotFoundError(f"Employee with id {employee_id} not found.")
+        if employee.is_admin:
+            raise BusinessValidationError("Admin accounts cannot be assigned tasks.")
 
     def _validate_due_date_not_past(self, due_date: date | None, today: date) -> None:
         if due_date is not None and due_date < today:
@@ -115,7 +119,7 @@ class TaskService:
     def create_task(self, data: TaskCreate) -> TaskResponse:
         self._ensure_project_exists(data.project_id)
         if data.assigned_to is not None:
-            self._ensure_employee_exists(data.assigned_to)
+            self._ensure_assignable_employee(data.assigned_to)
 
         today = get_today_ist()
         self._validate_due_date_not_past(data.due_date, today)
@@ -135,13 +139,31 @@ class TaskService:
         self.db.refresh(task)
         return self._to_response(task, today=today)
 
-    def update_task(self, task_id: int, data: TaskUpdate) -> TaskResponse:
+    def update_task(
+        self,
+        task_id: int,
+        data: TaskUpdate,
+        *,
+        current_user: Employee | None = None,
+    ) -> TaskResponse:
         task = self._get_task_or_404(task_id)
         changes = data.model_dump(exclude_unset=True)
         today = get_today_ist()
 
+        # Non-admin employees can only change status on tasks assigned to them.
+        if current_user is not None and not current_user.is_admin:
+            if task.assigned_to != current_user.id:
+                raise ForbiddenError(
+                    "You can only update the status of tasks assigned to you."
+                )
+            disallowed = [key for key in changes if key != "status"]
+            if disallowed:
+                raise ForbiddenError(
+                    "Only admins can edit task details or assignments."
+                )
+
         if "assigned_to" in changes and changes["assigned_to"] is not None:
-            self._ensure_employee_exists(changes["assigned_to"])
+            self._ensure_assignable_employee(changes["assigned_to"])
 
         # Only reject a past due_date when it is newly set or changed.
         if "due_date" in changes and changes["due_date"] != task.due_date:

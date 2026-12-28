@@ -10,6 +10,10 @@ class UnauthorizedError(AppError):
     """Raised when authentication fails or is missing (maps to HTTP 401)."""
 
 
+class ForbiddenError(AppError):
+    """Raised when an authenticated user lacks permission (maps to HTTP 403)."""
+
+
 class NotFoundError(AppError):
     """Raised when a requested record does not exist (maps to HTTP 404)."""
 

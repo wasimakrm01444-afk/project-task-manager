@@ -18,6 +18,8 @@ from app.models.employee import Employee
 
 TEST_USER_USERNAME = "tester"
 TEST_USER_PASSWORD = "TestPassword123"
+ADMIN_USER_USERNAME = "admin_test"
+ADMIN_USER_PASSWORD = "AdminTestPassword123"
 
 
 def _build_test_database_url() -> tuple[str, str, str]:
@@ -65,13 +67,15 @@ def _ensure_test_database_exists(admin_url: str, test_db_name: str) -> None:
 
 @pytest.fixture(scope="session")
 def test_engine():
-    # Ensure tests always have a deterministic secret key (never hardcode real secrets).
     settings = get_settings()
     if not settings.secret_key.strip():
         os.environ["SECRET_KEY"] = "pytest-only-test-secret-key-not-for-production"
         get_settings.cache_clear()
     if len(get_settings().demo_user_password) < 8:
         os.environ["DEMO_USER_PASSWORD"] = "pytest-only-demo-pass"
+        get_settings.cache_clear()
+    if len(get_settings().admin_password) < 8:
+        os.environ["ADMIN_PASSWORD"] = "pytest-only-admin-pass"
         get_settings.cache_clear()
 
     test_url, admin_url, test_db_name = _build_test_database_url()
@@ -121,11 +125,13 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 
 @pytest.fixture()
 def test_user(db_session: Session) -> Employee:
+    """Regular non-admin employee."""
     user = Employee(
         name="Test User",
         username=TEST_USER_USERNAME,
         email="tester@example.com",
         role="Tester",
+        is_admin=False,
         password_hash=hash_password(TEST_USER_PASSWORD),
     )
     db_session.add(user)
@@ -135,14 +141,53 @@ def test_user(db_session: Session) -> Employee:
 
 
 @pytest.fixture()
+def admin_user(db_session: Session) -> Employee:
+    """Admin account (excluded from assignee lists, dashboard, and progress)."""
+    admin = Employee(
+        name="Test Admin",
+        username=ADMIN_USER_USERNAME,
+        email="admin_test@example.com",
+        role="Administrator",
+        is_admin=True,
+        password_hash=hash_password(ADMIN_USER_PASSWORD),
+    )
+    db_session.add(admin)
+    db_session.commit()
+    db_session.refresh(admin)
+    return admin
+
+
+@pytest.fixture()
 def auth_client(
     client: TestClient,
-    test_user: Employee,
+    admin_user: Employee,
 ) -> Generator[TestClient, None, None]:
-    """Authenticated test client carrying a real HttpOnly JWT cookie."""
+    """Authenticated admin test client carrying a real HttpOnly JWT cookie."""
     resp = client.post(
         "/api/auth/login",
-        json={"username": TEST_USER_USERNAME, "password": TEST_USER_PASSWORD},
+        json={"username": ADMIN_USER_USERNAME, "password": ADMIN_USER_PASSWORD},
     )
     assert resp.status_code == 200
     yield client
+
+
+@pytest.fixture()
+def employee_client(
+    db_session: Session,
+    test_user: Employee,
+) -> Generator[TestClient, None, None]:
+    """Separate authenticated non-admin employee test client."""
+    def override_get_db() -> Generator[Session, None, None]:
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as emp_client:
+            resp = emp_client.post(
+                "/api/auth/login",
+                json={"username": TEST_USER_USERNAME, "password": TEST_USER_PASSWORD},
+            )
+            assert resp.status_code == 200
+            yield emp_client
+    finally:
+        app.dependency_overrides.clear()

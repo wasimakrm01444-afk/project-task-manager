@@ -7,16 +7,18 @@ import { apiRequest } from "../lib/api";
 import styles from "./Navbar.module.css";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard" },
-  { href: "/projects", label: "Projects" },
-  { href: "/progress", label: "Progress" },
-  { href: "/employees", label: "Employees" },
+  { href: "/", label: "Dashboard", adminOnly: false },
+  { href: "/projects", label: "Projects", adminOnly: false },
+  { href: "/progress", label: "Progress", adminOnly: true },
+  { href: "/employees", label: "Employees", adminOnly: true },
 ];
 
 export default function Navbar({ user }) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || user?.is_admin);
 
   function isActive(href) {
     if (href === "/") {
@@ -45,7 +47,7 @@ export default function Navbar({ user }) {
             Project &amp; Task Manager
           </Link>
           <nav className={styles.nav} aria-label="Main navigation">
-            {NAV_ITEMS.map((item) => (
+            {visibleItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -58,7 +60,10 @@ export default function Navbar({ user }) {
         </div>
         {user && (
           <div className={styles.userArea}>
-            <span className={styles.userName}>{user.name}</span>
+            <span className={styles.userName}>
+              {user.name}
+              {user.is_admin ? " (Admin)" : ""}
+            </span>
             <button
               type="button"
               className="btn btnSmall"

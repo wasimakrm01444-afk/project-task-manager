@@ -18,6 +18,7 @@ def test_login_success_sets_httponly_cookie_and_hides_password(
     assert data["id"] == test_user.id
     assert data["username"] == TEST_USER_USERNAME
     assert data["name"] == "Test User"
+    assert data["is_admin"] is False
     assert "password" not in data
     assert "password_hash" not in data
 
@@ -63,9 +64,12 @@ def test_all_protected_apis_return_401_without_login(client: TestClient) -> None
     checks = [
         ("GET", "/api/auth/me"),
         ("GET", "/api/dashboard"),
+        ("GET", "/api/dashboard/me"),
+        ("GET", "/api/progress"),
         ("GET", "/api/employees"),
         ("GET", "/api/employees/1"),
         ("POST", "/api/employees"),
+        ("POST", "/api/employees/1/alert"),
         ("GET", "/api/projects"),
         ("GET", "/api/projects/1"),
         ("POST", "/api/projects"),
@@ -77,6 +81,7 @@ def test_all_protected_apis_return_401_without_login(client: TestClient) -> None
         ("POST", "/api/tasks"),
         ("PATCH", "/api/tasks/1"),
         ("DELETE", "/api/tasks/1"),
+        ("POST", "/api/tasks/1/remind"),
     ]
     for method, path in checks:
         resp = client.request(method, path)

@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_admin
 from app.core.database import get_db
+from app.models.employee import Employee
 from app.models.enums import TaskStatus
 from app.repositories.task_repository import SortOrder, TaskSortBy
 from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
@@ -37,7 +38,12 @@ def list_tasks(
     )
 
 
-@router.post("", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=TaskResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
 def create_task(
     payload: TaskCreate,
     db: Session = Depends(get_db),
@@ -54,17 +60,22 @@ def get_task(task_id: int, db: Session = Depends(get_db)) -> TaskResponse:
 def update_task(
     task_id: int,
     payload: TaskUpdate,
+    current_user: Employee = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> TaskResponse:
-    return TaskService(db).update_task(task_id, payload)
+    return TaskService(db).update_task(task_id, payload, current_user=current_user)
 
 
-@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{task_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)],
+)
 def delete_task(task_id: int, db: Session = Depends(get_db)) -> Response:
     TaskService(db).delete_task(task_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{task_id}/remind")
+@router.post("/{task_id}/remind", dependencies=[Depends(require_admin)])
 def send_task_reminder(task_id: int, db: Session = Depends(get_db)) -> dict[str, str]:
     return TaskService(db).send_overdue_reminder(task_id)

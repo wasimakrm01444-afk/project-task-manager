@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCurrentUser } from "../../components/AuthShell";
 import StateMessage from "../../components/StateMessage";
 import { apiRequest } from "../../lib/api";
 import styles from "./page.module.css";
@@ -115,6 +117,9 @@ function StatusPieChart({ statusCounts }) {
 }
 
 export default function ProgressPage() {
+  const currentUser = useCurrentUser();
+  const isAdmin = Boolean(currentUser?.is_admin);
+
   const [data, setData] = useState(null);
   const [mode, setMode] = useState("weekly");
   const [loading, setLoading] = useState(true);
@@ -134,8 +139,35 @@ export default function ProgressPage() {
   }, []);
 
   useEffect(() => {
-    loadProgress();
-  }, [loadProgress]);
+    if (isAdmin) {
+      loadProgress();
+    } else {
+      setData(null);
+      setLoading(false);
+    }
+  }, [isAdmin, loadProgress]);
+
+  if (!isAdmin) {
+    return (
+      <section>
+        <div className="pageHeader">
+          <div>
+            <h1 className="pageTitle">Progress</h1>
+          </div>
+        </div>
+        <StateMessage
+          kind="error"
+          title="Admin access required"
+          message="Only administrators can view team progress reports."
+        />
+        <p style={{ marginTop: "12px" }}>
+          <Link href="/" className="btn">
+            Back to dashboard
+          </Link>
+        </p>
+      </section>
+    );
+  }
 
   if (loading) {
     return (

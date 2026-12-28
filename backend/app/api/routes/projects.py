@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_admin
 from app.core.database import get_db
 from app.models.enums import TaskStatus
 from app.repositories.task_repository import SortOrder, TaskSortBy
@@ -27,7 +27,12 @@ def get_project(project_id: int, db: Session = Depends(get_db)) -> ProjectRespon
     return ProjectService(db).get_project(project_id)
 
 
-@router.post("", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=ProjectResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
 def create_project(
     payload: ProjectCreate,
     db: Session = Depends(get_db),
@@ -35,7 +40,11 @@ def create_project(
     return ProjectService(db).create_project(payload)
 
 
-@router.patch("/{project_id}", response_model=ProjectResponse)
+@router.patch(
+    "/{project_id}",
+    response_model=ProjectResponse,
+    dependencies=[Depends(require_admin)],
+)
 def update_project(
     project_id: int,
     payload: ProjectUpdate,
@@ -44,7 +53,11 @@ def update_project(
     return ProjectService(db).update_project(project_id, payload)
 
 
-@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{project_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)],
+)
 def delete_project(project_id: int, db: Session = Depends(get_db)) -> Response:
     ProjectService(db).delete_project(project_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

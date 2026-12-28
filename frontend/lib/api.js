@@ -56,6 +56,13 @@ export async function apiRequest(path, options = {}) {
     ) {
       window.location.assign("/login");
     }
+    if (
+      response.status === 403 &&
+      typeof window !== "undefined" &&
+      !path.startsWith("/auth/login")
+    ) {
+      window.dispatchEvent(new CustomEvent("auth:refresh"));
+    }
     const err = new Error(formatApiError(data, response.status));
     err.status = response.status;
     throw err;

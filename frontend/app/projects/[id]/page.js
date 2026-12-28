@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { useCurrentUser } from "../../../components/AuthShell";
 import Badge from "../../../components/Badge";
 import StateMessage from "../../../components/StateMessage";
 import { apiRequest, formatDate } from "../../../lib/api";
@@ -20,6 +21,8 @@ function priorityTone(priority) {
 export default function ProjectDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const currentUser = useCurrentUser();
+  const isAdmin = Boolean(currentUser?.is_admin);
   const projectId = params.id;
 
   const [project, setProject] = useState(null);
@@ -368,14 +371,16 @@ export default function ProjectDetailPage() {
               <p className={styles.projectDesc}>{project.description}</p>
               <p className={styles.meta}>Last updated: {formatDate(project.updated_at)}</p>
             </div>
-            <div className={styles.headerActions}>
-              <button type="button" className="btn" onClick={() => setEditingProject(true)}>
-                Edit project
-              </button>
-              <button type="button" className="btn btnDanger" onClick={handleDeleteProject}>
-                Delete project
-              </button>
-            </div>
+            {isAdmin && (
+              <div className={styles.headerActions}>
+                <button type="button" className="btn" onClick={() => setEditingProject(true)}>
+                  Edit project
+                </button>
+                <button type="button" className="btn btnDanger" onClick={handleDeleteProject}>
+                  Delete project
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -389,14 +394,14 @@ export default function ProjectDetailPage() {
 
       <div className={styles.tasksHeader}>
         <h2 className="sectionTitle">Tasks</h2>
-        {!showTaskForm && (
+        {isAdmin && !showTaskForm && (
           <button type="button" className="btn btnPrimary" onClick={openNewTaskForm}>
             Add task
           </button>
         )}
       </div>
 
-      {showTaskForm && (
+      {isAdmin && showTaskForm && (
         <div className={`card ${styles.taskFormCard}`}>
           <h3 className="sectionTitle">{editingTaskId === null ? "New Task" : "Edit Task"}</h3>
           <form onSubmit={handleSaveTask} noValidate>
@@ -604,11 +609,14 @@ export default function ProjectDetailPage() {
                 <th>Priority</th>
                 <th>Assignee</th>
                 <th>Due Date</th>
-                <th className={styles.actionsCol}>Actions</th>
+                {isAdmin && <th className={styles.actionsCol}>Actions</th>}
               </tr>
             </thead>
             <tbody>
-              {tasks.map((task) => (
+              {tasks.map((task) => {
+                const assignee = employees.find((emp) => emp.id === task.assigned_to);
+                const canChangeStatus = isAdmin || task.assigned_to === currentUser?.id;
+                return (
                 <tr key={task.id}>
                   <td>
                     <div className={styles.taskTitle}>{task.title}</div>
@@ -617,42 +625,50 @@ export default function ProjectDetailPage() {
                     )}
                   </td>
                   <td>
-                    <select
-                      aria-label={`Status for ${task.title}`}
-                      className={`select ${styles.inlineSelect}`}
-                      value={task.status}
-                      onChange={(e) =>
-                        handleQuickUpdate(task.id, { status: e.target.value })
-                      }
-                    >
-                      {STATUS_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
+                    {canChangeStatus ? (
+                      <select
+                        aria-label={`Status for ${task.title}`}
+                        className={`select ${styles.inlineSelect}`}
+                        value={task.status}
+                        onChange={(e) =>
+                          handleQuickUpdate(task.id, { status: e.target.value })
+                        }
+                      >
+                        {STATUS_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span>{task.status}</span>
+                    )}
                   </td>
                   <td>
                     <Badge label={task.priority} tone={priorityTone(task.priority)} />
                   </td>
                   <td>
-                    <select
-                      aria-label={`Assignee for ${task.title}`}
-                      className={`select ${styles.inlineSelect}`}
-                      value={task.assigned_to === null ? "" : String(task.assigned_to)}
-                      onChange={(e) =>
-                        handleQuickUpdate(task.id, {
-                          assigned_to: e.target.value ? Number(e.target.value) : null,
-                        })
-                      }
-                    >
-                      <option value="">Unassigned</option>
-                      {employees.map((emp) => (
-                        <option key={emp.id} value={String(emp.id)}>
-                          {emp.name}
-                        </option>
-                      ))}
-                    </select>
+                    {isAdmin ? (
+                      <select
+                        aria-label={`Assignee for ${task.title}`}
+                        className={`select ${styles.inlineSelect}`}
+                        value={task.assigned_to === null ? "" : String(task.assigned_to)}
+                        onChange={(e) =>
+                          handleQuickUpdate(task.id, {
+                            assigned_to: e.target.value ? Number(e.target.value) : null,
+                          })
+                        }
+                      >
+                        <option value="">Unassigned</option>
+                        {employees.map((emp) => (
+                          <option key={emp.id} value={String(emp.id)}>
+                            {emp.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span>{assignee ? assignee.name : "Unassigned"}</span>
+                    )}
                   </td>
                   <td className={styles.dueCol}>
                     <div>{formatDate(task.due_date)}</div>
@@ -662,36 +678,39 @@ export default function ProjectDetailPage() {
                       </div>
                     )}
                   </td>
-                  <td className={styles.actionsCol}>
-                    <div className={styles.rowActions}>
-                      {task.is_overdue && task.assigned_to !== null && (
+                  {isAdmin && (
+                    <td className={styles.actionsCol}>
+                      <div className={styles.rowActions}>
+                        {task.is_overdue && task.assigned_to !== null && (
+                          <button
+                            type="button"
+                            className="btn btnSmall"
+                            disabled={remindingTaskId === task.id}
+                            onClick={() => handleSendReminder(task)}
+                          >
+                            {remindingTaskId === task.id ? "Sending..." : "Send reminder"}
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btnSmall"
-                          disabled={remindingTaskId === task.id}
-                          onClick={() => handleSendReminder(task)}
+                          onClick={() => openEditTaskForm(task)}
                         >
-                          {remindingTaskId === task.id ? "Sending..." : "Send reminder"}
+                          Edit
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btnSmall"
-                        onClick={() => openEditTaskForm(task)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btnSmall btnDanger"
-                        onClick={() => handleDeleteTask(task)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
+                        <button
+                          type="button"
+                          className="btn btnSmall btnDanger"
+                          onClick={() => handleDeleteTask(task)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

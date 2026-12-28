@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCurrentUser } from "../../components/AuthShell";
 import StateMessage from "../../components/StateMessage";
 import { apiRequest, formatDate } from "../../lib/api";
 import styles from "./page.module.css";
@@ -19,6 +21,9 @@ function buildDefaultAlertMessage(emp) {
 }
 
 export default function EmployeesPage() {
+  const currentUser = useCurrentUser();
+  const isAdmin = Boolean(currentUser?.is_admin);
+
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -53,8 +58,14 @@ export default function EmployeesPage() {
   }, []);
 
   useEffect(() => {
-    loadEmployees();
-  }, [loadEmployees]);
+    if (isAdmin) {
+      loadEmployees();
+    } else {
+      setEmployees([]);
+      setAlertTarget(null);
+      setLoading(false);
+    }
+  }, [isAdmin, loadEmployees]);
 
   async function handleCreate(event) {
     event.preventDefault();
@@ -153,6 +164,28 @@ export default function EmployeesPage() {
     } finally {
       setSendingAlert(false);
     }
+  }
+
+  if (!isAdmin) {
+    return (
+      <section>
+        <div className="pageHeader">
+          <div>
+            <h1 className="pageTitle">Employees</h1>
+          </div>
+        </div>
+        <StateMessage
+          kind="error"
+          title="Admin access required"
+          message="Only administrators can view or manage the employee directory."
+        />
+        <p style={{ marginTop: "12px" }}>
+          <Link href="/" className="btn">
+            Back to dashboard
+          </Link>
+        </p>
+      </section>
+    );
   }
 
   return (

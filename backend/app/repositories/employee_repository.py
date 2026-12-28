@@ -26,6 +26,14 @@ class EmployeeRepository(BaseRepository[Employee]):
         stmt = select(Employee).order_by(Employee.id.asc())
         return list(self.db.scalars(stmt).all())
 
+    def list_non_admin(self) -> list[Employee]:
+        stmt = (
+            select(Employee)
+            .where(Employee.is_admin.is_(False))
+            .order_by(Employee.id.asc())
+        )
+        return list(self.db.scalars(stmt).all())
+
     def get_alert_counts(self, today: date) -> dict[int, tuple[int, int]]:
         """Return {employee_id: (overdue_count, due_soon_count)} for non-Completed tasks."""
         due_soon_end = today + timedelta(days=2)

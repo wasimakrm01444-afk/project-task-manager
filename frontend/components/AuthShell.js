@@ -1,10 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { apiRequest } from "../lib/api";
 import Navbar from "./Navbar";
 import StateMessage from "./StateMessage";
+
+const AuthContext = createContext(null);
+
+export function useCurrentUser() {
+  return useContext(AuthContext);
+}
 
 export default function AuthShell({ children }) {
   const pathname = usePathname();
@@ -14,32 +20,85 @@ export default function AuthShell({ children }) {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(!isLoginPage);
   const [error, setError] = useState("");
-
-  const checkSession = useCallback(async () => {
-    setChecking(true);
-    setError("");
-    try {
-      const me = await apiRequest("/auth/me", { redirectOn401: false });
-      setUser(me);
-    } catch (err) {
-      if (err.status === 401) {
-        setUser(null);
-        router.replace("/login");
-      } else {
-        setError(err.message || "Could not verify your session.");
-      }
-    } finally {
-      setChecking(false);
-    }
-  }, [router]);
+  const userRef = useRef(null);
 
   useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  const checkSession = useCallback(
+    async ({ showLoading = false } = {}) => {
+      if (showLoading) {
+        setChecking(true);
+      }
+      setError("");
+      try {
+        const me = await apiRequest("/auth/me", { redirectOn401: false });
+        setUser((prev) => {
+          if (
+            prev &&
+            prev.id === me.id &&
+            prev.is_admin === me.is_admin &&
+            prev.name === me.name
+          ) {
+            return prev;
+          }
+          return me;
+        });
+      } catch (err) {
+        if (err.status === 401) {
+          setUser(null);
+          router.replace("/login");
+        } else if (!userRef.current) {
+          setError(err.message || "Could not verify your session.");
+        }
+      } finally {
+        setChecking(false);
+      }
+    },
+    [router]
+  );
+
+  // Re-check /api/auth/me on initial load and every page change.
+  useEffect(() => {
     if (isLoginPage) {
+      setUser(null);
       setChecking(false);
       setError("");
       return;
     }
-    checkSession();
+    checkSession({ showLoading: !userRef.current });
+  }, [isLoginPage, pathname, checkSession]);
+
+  // Re-check when the tab regains focus, becomes visible again, or any API returns 403.
+  useEffect(() => {
+    if (isLoginPage) {
+      return undefined;
+    }
+
+    function handleFocus() {
+      checkSession({ showLoading: false });
+    }
+
+    function handleVisibility() {
+      if (document.visibilityState === "visible") {
+        checkSession({ showLoading: false });
+      }
+    }
+
+    function handleAuthRefresh() {
+      checkSession({ showLoading: false });
+    }
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("auth:refresh", handleAuthRefresh);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("auth:refresh", handleAuthRefresh);
+    };
   }, [isLoginPage, checkSession]);
 
   if (isLoginPage) {
@@ -61,7 +120,7 @@ export default function AuthShell({ children }) {
           kind="error"
           title="Unable to verify session"
           message={error}
-          onRetry={checkSession}
+          onRetry={() => checkSession({ showLoading: true })}
         />
       </main>
     );
@@ -76,9 +135,9 @@ export default function AuthShell({ children }) {
   }
 
   return (
-    <>
+    <AuthContext.Provider value={user}>
       <Navbar user={user} />
       <main className="pageContainer">{children}</main>
-    </>
+    </AuthContext.Provider>
   );
 }

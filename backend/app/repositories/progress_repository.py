@@ -11,7 +11,9 @@ class ProgressRepository:
 
     def list_employees(self) -> list[tuple[int, str]]:
         rows = self.db.execute(
-            select(Employee.id, Employee.name).order_by(Employee.id.asc())
+            select(Employee.id, Employee.name)
+            .where(Employee.is_admin.is_(False))
+            .order_by(Employee.id.asc())
         ).all()
         return [(emp_id, name) for emp_id, name in rows]
 

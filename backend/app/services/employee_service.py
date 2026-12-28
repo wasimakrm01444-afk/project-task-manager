@@ -7,7 +7,12 @@ from app.core.mailer import send_employee_alert_email
 from app.core.security import hash_password
 from app.models.employee import Employee
 from app.repositories.employee_repository import EmployeeRepository
-from app.schemas.employee import EmployeeAlertRequest, EmployeeCreate, EmployeeResponse
+from app.schemas.employee import (
+    EmployeeAlertRequest,
+    EmployeeCreate,
+    EmployeeResponse,
+    EmployeeSummaryResponse,
+)
 
 
 class EmployeeService:
@@ -27,17 +32,27 @@ class EmployeeService:
             username=employee.username,
             email=employee.email,
             role=employee.role,
+            is_admin=employee.is_admin,
             overdue_count=overdue_count,
             due_soon_count=due_soon_count,
             created_at=employee.created_at,
         )
 
     def list_employees(self) -> list[EmployeeResponse]:
+        """Full non-admin employee list for admins (admin accounts excluded)."""
         today = get_today_ist()
         alert_counts = self.repo.get_alert_counts(today)
-        employees = self.repo.list_all()
+        employees = self.repo.list_non_admin()
         return [
             self._to_response(emp, *alert_counts.get(emp.id, (0, 0)))
+            for emp in employees
+        ]
+
+    def list_employee_summaries(self) -> list[EmployeeSummaryResponse]:
+        """Restricted non-admin list (id, name, role only) for regular employees."""
+        employees = self.repo.list_non_admin()
+        return [
+            EmployeeSummaryResponse(id=emp.id, name=emp.name, role=emp.role)
             for emp in employees
         ]
 
@@ -63,6 +78,7 @@ class EmployeeService:
             username=normalized_username,
             email=normalized_email,
             role=data.role,
+            is_admin=False,  # Always false; no API can create an admin.
             password_hash=hash_password(data.password),
         )
         try:
@@ -79,6 +95,9 @@ class EmployeeService:
         employee = self.repo.get_by_id(employee_id)
         if employee is None:
             raise NotFoundError(f"Employee with id {employee_id} not found.")
+
+        if employee.is_admin:
+            raise BusinessValidationError("Alerts cannot be sent to admin accounts.")
 
         today = get_today_ist()
         overdue_tasks, due_soon_tasks = self.repo.list_alert_tasks(employee.id, today)

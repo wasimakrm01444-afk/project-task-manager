@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useCurrentUser } from "../../components/AuthShell";
 import StateMessage from "../../components/StateMessage";
 import { apiRequest, formatDate } from "../../lib/api";
 import styles from "./page.module.css";
 
 export default function ProjectsPage() {
+  const currentUser = useCurrentUser();
+  const isAdmin = Boolean(currentUser?.is_admin);
+
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -71,41 +75,43 @@ export default function ProjectsPage() {
         </div>
       </div>
 
-      <div className={`card ${styles.formCard}`}>
-        <h2 className="sectionTitle">New Project</h2>
-        <form onSubmit={handleCreate} noValidate>
-          {formError && <p className="formError" role="alert">{formError}</p>}
-          <div className={styles.formGrid}>
-            <div className="field">
-              <label htmlFor="project-name">Name</label>
-              <input
-                id="project-name"
-                type="text"
-                className="input"
-                maxLength={150}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Internal Portal Redesign"
-              />
+      {isAdmin && (
+        <div className={`card ${styles.formCard}`}>
+          <h2 className="sectionTitle">New Project</h2>
+          <form onSubmit={handleCreate} noValidate>
+            {formError && <p className="formError" role="alert">{formError}</p>}
+            <div className={styles.formGrid}>
+              <div className="field">
+                <label htmlFor="project-name">Name</label>
+                <input
+                  id="project-name"
+                  type="text"
+                  className="input"
+                  maxLength={150}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Internal Portal Redesign"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="project-description">Description</label>
+                <textarea
+                  id="project-description"
+                  className="textarea"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Short summary of the project"
+                />
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="project-description">Description</label>
-              <textarea
-                id="project-description"
-                className="textarea"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Short summary of the project"
-              />
+            <div className="formActions">
+              <button type="submit" className="btn btnPrimary" disabled={submitting}>
+                {submitting ? "Creating..." : "Create project"}
+              </button>
             </div>
-          </div>
-          <div className="formActions">
-            <button type="submit" className="btn btnPrimary" disabled={submitting}>
-              {submitting ? "Creating..." : "Create project"}
-            </button>
-          </div>
-        </form>
-      </div>
+          </form>
+        </div>
+      )}
 
       <h2 className="sectionTitle">All Projects</h2>
       {loading ? (

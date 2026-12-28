@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     secret_key: str = ""
     demo_user_password: str = ""
+    admin_password: str = ""
     cookie_secure: bool = False
 
     # Optional SMTP settings (app works without them; reminders return 503 if unset).
@@ -58,6 +59,15 @@ class Settings(BaseSettings):
         if not password or len(password) < 8:
             raise RuntimeError(
                 "DEMO_USER_PASSWORD must be set in .env and be at least 8 characters long."
+            )
+        return password
+
+    def require_admin_password(self) -> str:
+        """Ensure ADMIN_PASSWORD is set and at least 8 characters long."""
+        password = self.admin_password
+        if not password or len(password) < 8:
+            raise RuntimeError(
+                "ADMIN_PASSWORD must be set in .env and be at least 8 characters long."
             )
         return password
 

@@ -6,6 +6,7 @@ from app.core.exceptions import (
     BusinessValidationError,
     ConflictError,
     EmailDeliveryError,
+    ForbiddenError,
     NotFoundError,
     ServiceUnavailableError,
     UnauthorizedError,
@@ -20,6 +21,11 @@ app = FastAPI(
 @app.exception_handler(UnauthorizedError)
 async def handle_unauthorized(_request: Request, exc: UnauthorizedError) -> JSONResponse:
     return JSONResponse(status_code=401, content={"detail": exc.message})
+
+
+@app.exception_handler(ForbiddenError)
+async def handle_forbidden(_request: Request, exc: ForbiddenError) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": exc.message})
 
 
 @app.exception_handler(NotFoundError)

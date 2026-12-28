@@ -13,6 +13,7 @@ def _trim_required(value: object, field_name: str) -> str:
 
 
 class EmployeeCreate(BaseModel):
+    # No is_admin field here: no API can grant admin access.
     name: str = Field(max_length=120)
     username: str = Field(max_length=60)
     email: EmailStr = Field(max_length=255)
@@ -66,6 +67,16 @@ class EmployeeAlertRequest(BaseModel):
         return cleaned
 
 
+class EmployeeSummaryResponse(BaseModel):
+    """Restricted employee view returned to non-admin users (no email or username)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    role: str
+
+
 class EmployeeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -74,6 +85,7 @@ class EmployeeResponse(BaseModel):
     username: str
     email: str
     role: str
+    is_admin: bool = False
     overdue_count: int = 0
     due_soon_count: int = 0
     created_at: datetime

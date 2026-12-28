@@ -10,7 +10,7 @@ from app.models.task import Task
 
 
 class DashboardRepository:
-    """Aggregate queries used to build the dashboard summary."""
+    """Aggregate queries used to build admin and employee dashboards."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -39,6 +39,7 @@ class DashboardRepository:
         stmt = (
             select(Employee.id, Employee.name, func.count(Task.id))
             .outerjoin(Task, Task.assigned_to == Employee.id)
+            .where(Employee.is_admin.is_(False))
             .group_by(Employee.id, Employee.name)
             .order_by(Employee.id.asc())
         )
@@ -47,3 +48,12 @@ class DashboardRepository:
     def count_unassigned_tasks(self) -> int:
         stmt = select(func.count(Task.id)).where(Task.assigned_to.is_(None))
         return int(self.db.scalar(stmt) or 0)
+
+    def list_employee_tasks(self, employee_id: int) -> list[tuple[Task, str]]:
+        stmt = (
+            select(Task, Project.name)
+            .join(Project, Project.id == Task.project_id)
+            .where(Task.assigned_to == employee_id)
+            .order_by(Task.id.asc())
+        )
+        return [(task, project_name) for task, project_name in self.db.execute(stmt).all()]

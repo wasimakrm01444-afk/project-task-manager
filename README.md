@@ -2,7 +2,7 @@
 
 A small internal Project & Task Management web application built for a Junior Engineering Assessment. Team members sign in with an employee username and password to manage employees, organize projects, track tasks, search/filter/sort tasks, and view a live summary dashboard.
 
-> **Authentication:** Simple cookie-based login using `bcrypt` password hashing and signed `PyJWT` tokens stored in an `HttpOnly` cookie (expires after 8 hours). No roles, sign-up, or password reset.
+> **Authentication & Roles:** Cookie-based login using `bcrypt` password hashing and signed `PyJWT` tokens stored in an `HttpOnly` cookie (expires after 8 hours). Two access levels: **Admin** (created via `create_admin.py`) and **Employee**. No self-sign-up or password reset.
 
 ## Screenshots
 
@@ -52,9 +52,9 @@ project-task-manager/
 │   │   └── versions/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── deps.py              # get_current_user cookie auth guard
-│   │   │   └── routes/              # auth, dashboard, employees, projects, tasks
-│   │   ├── core/                    # Config, DB session, IST dates, exceptions, security
+│   │   │   ├── deps.py              # get_current_user & require_admin auth guards
+│   │   │   └── routes/              # auth, dashboard, employees, progress, projects, tasks
+│   │   ├── core/                    # Config, DB session, IST dates, exceptions, mailer, security
 │   │   ├── models/                  # SQLAlchemy ORM models & enums
 │   │   ├── repositories/            # SQL queries (with generic BaseRepository)
 │   │   ├── schemas/                 # Pydantic 2 request/response validation
@@ -65,11 +65,12 @@ project-task-manager/
 │   ├── Dockerfile
 │   ├── pytest.ini
 │   ├── requirements.txt
+│   ├── create_admin.py              # Safe, repeatable script creating user "admin"
 │   └── seed.py                      # Safe, repeatable (idempotent) sample data script
 ├── frontend/
 │   ├── app/
 │   │   ├── login/page.js            # Sign-in page (/login)
-│   │   ├── page.js                  # Dashboard (/)
+│   │   ├── page.js                  # Admin dashboard / My dashboard (/)
 │   │   ├── projects/page.js         # Projects list & create (/projects)
 │   │   ├── projects/[id]/page.js    # Project detail & task table (/projects/[id])
 │   │   ├── progress/page.js         # Weekly/Monthly progress charts (/progress)
@@ -100,6 +101,7 @@ erDiagram
         varchar(60) username "NOT NULL, UNIQUE"
         varchar(255) email "NOT NULL, UNIQUE"
         varchar(100) role "NOT NULL"
+        bool is_admin "NOT NULL DEFAULT false"
         varchar(255) password_hash "NOT NULL (bcrypt)"
         timestamptz created_at "NOT NULL"
     }
@@ -169,6 +171,7 @@ Copy `.env.example` to `.env` and replace the placeholder values. Never commit `
 | `BACKEND_PORT` | Backend port (`8000`) |
 | `SECRET_KEY` | Random secret used to sign JWT session cookies |
 | `DEMO_USER_PASSWORD` | Password (min 8 chars) assigned to the 4 seeded employees |
+| `ADMIN_PASSWORD` | Password (min 8 chars) used by `backend/create_admin.py` to create user `admin` |
 | `COOKIE_SECURE` | `false` for local HTTP / SSH tunnel; set `true` behind HTTPS |
 | `SMTP_HOST` | Optional Gmail SMTP host (`smtp.gmail.com`) for overdue reminders |
 | `SMTP_PORT` | Optional SMTP port (`587`, STARTTLS) |
@@ -178,6 +181,18 @@ Copy `.env.example` to `.env` and replace the placeholder values. Never commit `
 
 ## API Reference
 Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an SSH tunnel on the VM).
+
+### Roles & Permissions
+- **Admin** (`username: admin`, created by `docker compose exec backend python create_admin.py` using `ADMIN_PASSWORD`):
+  - Sees **Admin dashboard** (`GET /api/dashboard`), **Progress** (`GET /api/progress`), **Projects**, and **Employees**.
+  - Full access to create, edit, and delete projects and tasks, assign tasks (to non-admin employees only), add employees, view full employee directory, and send reminders/alerts.
+  - Excluded from assignee lists, Dashboard workload table, and Progress breakdown.
+- **Employee** (`is_admin = false`):
+  - Sees **My dashboard** (`GET /api/dashboard/me`), showing only their own assigned tasks (overdue first, with status change).
+  - Can view **Projects** and **Tasks** (read-only except changing the **`status`** of tasks assigned to them).
+  - Does **not** see the **Employees** or **Progress** pages; receives **`403 Forbidden`** on the team dashboard (`GET /api/dashboard`), Progress (`GET /api/progress`), and all admin-only actions.
+  - Receives only `{ id, name, role }` from `GET /api/employees` (no emails or usernames).
+  - No API endpoint can set `is_admin`.
 
 ### Auth
 | Method | Path | Description |
@@ -191,40 +206,41 @@ Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an 
 ### Dashboard
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/dashboard` | Returns `total_projects`, `total_tasks`, `status_counts` (`todo`, `in_progress`, `completed`), `overdue_tasks`, and `tasks_per_employee` (including zero-task employees and `Unassigned`). |
+| `GET` | `/api/dashboard` | **Admin login required (`403` for employees).** Returns team `total_projects`, `total_tasks`, `status_counts` (`todo`, `in_progress`, `completed`), `overdue_tasks`, and `tasks_per_employee` (excluding admin accounts, including zero-task employees and `Unassigned`). |
+| `GET` | `/api/dashboard/me` | Returns only the logged-in employee's task counts (`total_tasks`, `status_counts`, `overdue_tasks`, `due_soon_tasks`) and task list (overdue first). Uses the session user ID only. |
 
 ### Progress
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/progress` | Returns tasks created and completed for the last 8 weeks and last 6 months (`Asia/Kolkata`), `status_counts` (`todo`, `in_progress`, `completed`) for the SVG pie chart, and per-person totals (`total`, `completed`, `in_progress`, `todo`, `overdue`, including zero-task employees and `Unassigned`). |
+| `GET` | `/api/progress` | **Admin login required (`403` for employees).** Returns tasks created and completed for the last 8 weeks and last 6 months (`Asia/Kolkata`), `status_counts` (`todo`, `in_progress`, `completed`) for the SVG pie chart, and per-person totals (excluding admin accounts, including zero-task employees and `Unassigned`). |
 
 ### Employees
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/employees` | List all employees including dynamic `overdue_count` and `due_soon_count` (within 2 days, not Completed). Never returns `password_hash`. |
-| `GET` | `/api/employees/{employee_id}` | Get one employee (`404` if missing). |
-| `POST` | `/api/employees` | Create employee with `name`, unique `username`, unique `email`, `role`, and `password` (min 8 chars, bcrypt-hashed). Returns `201`, `409` duplicate username/email, `422` validation error. |
-| `POST` | `/api/employees/{employee_id}/alert` | Email the employee (recipient read from DB) with a required custom message (max 500 chars) and their overdue + due-within-2-days tasks via Gmail SMTP (`STARTTLS`). Returns `404` missing employee, `422` invalid message or no alertable tasks, `503` SMTP not configured, `502` mail send failure. |
+| `GET` | `/api/employees` | **Admin:** lists non-admin employees with `username`, `email`, `overdue_count`, and `due_soon_count` (within 2 days, not Completed). **Employee:** returns only `{ id, name, role }` (no emails, usernames, or alert counts). Never returns `password_hash`. |
+| `GET` | `/api/employees/{employee_id}` | **Admin only (`403` for employees).** Get one employee (`404` if missing). |
+| `POST` | `/api/employees` | **Admin only (`403` for employees).** Create employee with `name`, unique `username`, unique `email`, `role`, and `password` (min 8 chars, bcrypt-hashed). No API can set `is_admin`. Returns `201`, `409` duplicate username/email, `422` validation error. |
+| `POST` | `/api/employees/{employee_id}/alert` | **Admin only (`403` for employees).** Email the employee (recipient read from DB) with a required custom message (max 500 chars) and their overdue + due-within-2-days tasks via Gmail SMTP (`STARTTLS`). Returns `404` missing employee, `422` invalid message or no alertable tasks, `503` SMTP not configured, `502` mail send failure. |
 
 ### Projects
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/projects` | List all projects. |
 | `GET` | `/api/projects/{project_id}` | Get project details (`404` if missing). |
-| `POST` | `/api/projects` | Create project (`201`, `422` blank). |
-| `PATCH` | `/api/projects/{project_id}` | Partially update project (`200`, `404`, `422`). |
-| `DELETE` | `/api/projects/{project_id}` | Delete project and cascade delete its tasks (`204`, `404`). |
+| `POST` | `/api/projects` | **Admin only (`403` for employees).** Create project (`201`, `422` blank). |
+| `PATCH` | `/api/projects/{project_id}` | **Admin only (`403` for employees).** Partially update project (`200`, `404`, `422`). |
+| `DELETE` | `/api/projects/{project_id}` | **Admin only (`403` for employees).** Delete project and cascade delete its tasks (`204`, `404`). |
 | `GET` | `/api/projects/{project_id}/tasks` | List tasks for a project (`404` if missing; `[]` if no tasks). Supports filter/search/sort params below. |
 
 ### Tasks
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/tasks` | List all tasks across projects (also accepts `project_id`). Supports filter/search/sort params below. |
-| `POST` | `/api/tasks` | Create task (`201`, `404` missing project/employee, `422` blank title, `null` description, invalid enum, or past `due_date`). |
+| `POST` | `/api/tasks` | **Admin only (`403` for employees).** Create task (`201`, `404` missing project/employee, `422` blank title, `null` description, invalid enum, past `due_date`, or assigning to an admin). |
 | `GET` | `/api/tasks/{task_id}` | Get one task including calculated `is_overdue` (`404` if missing). |
-| `PATCH` | `/api/tasks/{task_id}` | Partial update: edit details, change status, assign/reassign/unassign (`assigned_to: null`), update due date (`200`, `404`, `422`). |
-| `DELETE` | `/api/tasks/{task_id}` | Delete task (`204`, `404`). |
-| `POST` | `/api/tasks/{task_id}/remind` | Send an overdue email reminder via Gmail SMTP (`STARTTLS`) to the assignee stored in the database. Requires login; returns `404` missing task, `422` not overdue or unassigned, `503` SMTP not configured, `502` mail send failure. |
+| `PATCH` | `/api/tasks/{task_id}` | Partial update. **Admin:** edit details, change status, assign/reassign/unassign (`assigned_to: null`), update due date (assigning to an admin returns `422`). **Employee:** can only change `status` of tasks assigned to them (`403` otherwise). |
+| `DELETE` | `/api/tasks/{task_id}` | **Admin only (`403` for employees).** Delete task (`204`, `404`). |
+| `POST` | `/api/tasks/{task_id}/remind` | **Admin only (`403` for employees).** Send an overdue email reminder via Gmail SMTP (`STARTTLS`) to the assignee stored in the database. Returns `404` missing task, `422` not overdue or unassigned, `503` SMTP not configured, `502` mail send failure. |
 
 **Query parameters on `GET /api/tasks` and `GET /api/projects/{project_id}/tasks`** (combinable):
 - `status`: `Todo`, `In Progress`, or `Completed`
@@ -239,6 +255,8 @@ Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an 
    - `POSTGRES_PASSWORD` (in both `POSTGRES_PASSWORD` and `DATABASE_URL`)
    - `SECRET_KEY` (long random string)
    - `DEMO_USER_PASSWORD` (at least 8 characters)
+   - `ADMIN_PASSWORD` (at least 8 characters, used by `create_admin.py`)
+   - Optional: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` (for email reminders/alerts)
    - Keep `COOKIE_SECURE=false` for local HTTP.
 2. Build and start all 3 containers:
    ```bash
@@ -248,9 +266,10 @@ Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an 
    ```bash
    docker compose exec backend alembic upgrade head
    ```
-4. Seed sample data (safe to run more than once):
+4. Seed sample data and create the admin account (both safe to run more than once):
    ```bash
    docker compose exec backend python seed.py
+   docker compose exec backend python create_admin.py
    ```
 5. Open:
    - Web UI: `http://localhost:3000` (redirects to `/login`)
@@ -265,13 +284,14 @@ docker compose exec backend pytest -v
 
 ## Deploy to the Nutanix Ubuntu VM
 Inside the cloned `project-task-manager` directory on the VM:
-1. Ensure `.env` exists (`cp .env.example .env`) with strong values for `POSTGRES_PASSWORD`, `SECRET_KEY`, and `DEMO_USER_PASSWORD` (at least 8 characters), and lock permissions with `chmod 600 .env`.
-2. Pull the latest code, rebuild, migrate, and seed:
+1. Ensure `.env` exists (`cp .env.example .env`) with strong values for `POSTGRES_PASSWORD`, `SECRET_KEY`, `DEMO_USER_PASSWORD` (at least 8 characters), and `ADMIN_PASSWORD` (at least 8 characters), plus optional `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASSWORD` if using email alerts/reminders. Lock permissions with `chmod 600 .env`.
+2. Pull the latest code, rebuild, migrate, seed, and create the admin account:
    ```bash
    git pull origin main
    docker compose up -d --build
    docker compose exec backend alembic upgrade head
    docker compose exec backend python seed.py
+   docker compose exec backend python create_admin.py
    docker compose ps
    ```
 3. Access Swagger securely from your laptop without exposing port `8000`:
@@ -291,8 +311,8 @@ Inside the cloned `project-task-manager` directory on the VM:
 - [x] Search tasks by title or description keyword
 - [x] Sort tasks by creation date, priority, or due date
 - [x] Dashboard with total projects, total tasks, Todo/In Progress/Completed counts, overdue count, and tasks per employee (including zero-task employees and `Unassigned`)
-- [x] Simple cookie-based employee login (no roles, sign-up, or password reset)
-- [x] Clean modular OOP architecture, Alembic migrations, input validation, `401`/`404`/`409`/`422` errors, and UI loading/empty/error states
+- [x] Cookie-based login with Admin and Employee roles (no self-sign-up or password reset)
+- [x] Clean modular OOP architecture, Alembic migrations, input validation, `401`/`403`/`404`/`409`/`422` errors, and UI loading/empty/error states
 - [x] Pytest test suite covering main flows and edge cases (empty DB, empty project, overdue rules, cascade delete, `SET NULL`, auth `401`, combined filters)
 - [x] Git repository with clear commits, no secrets committed, screenshots, ER diagram, API docs, and README
 

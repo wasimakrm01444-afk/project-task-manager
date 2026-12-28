@@ -3,16 +3,15 @@ from fastapi.testclient import TestClient
 from app.models.employee import Employee
 
 
-def test_list_employees_contains_logged_in_user(
+def test_list_employees_excludes_admin(
     auth_client: TestClient,
-    test_user: Employee,
+    admin_user: Employee,
 ) -> None:
     response = auth_client.get("/api/employees")
     assert response.status_code == 200
     items = response.json()
-    assert len(items) == 1
-    assert items[0]["username"] == test_user.username
-    assert "password_hash" not in items[0]
+    assert items == []
+    assert admin_user.is_admin is True
 
 
 def test_create_list_and_get_employee(auth_client: TestClient) -> None:
@@ -38,7 +37,7 @@ def test_create_list_and_get_employee(auth_client: TestClient) -> None:
 
     list_response = auth_client.get("/api/employees")
     assert list_response.status_code == 200
-    assert len(list_response.json()) == 2
+    assert len(list_response.json()) == 1
 
     get_response = auth_client.get(f"/api/employees/{created['id']}")
     assert get_response.status_code == 200
