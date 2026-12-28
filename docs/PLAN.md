@@ -30,7 +30,7 @@ FEATURES AND RULES
 - The frontend calls /api, which Next.js rewrites to the backend (keep the /api prefix, e.g. /api/:path* -> http://backend:8000/api/:path*).
 
 PHASES
-0 Setup. 1 Database and models. 2 Seed data (safe to run twice). 3 Project and employee APIs. Then run the database and backend on the VM once, guiding me step by step. 4 Task API. 5 Search, filter, sort. 6 Activity log (SKIPPED — keep existing `task_activities` table). 7 Dashboard and overdue. 8 Tests, including a project with no tasks. 9 Frontend, page by page. 10 Docker for all three containers. 11 Deploy to the VM. 12 README, ER diagram, API details, screenshot list, and a check of every PDF requirement.
+0 Setup. 1 Database and models. 2 Seed data (safe to run twice). 3 Project and employee APIs. Then run the database and backend on the VM once, guiding me step by step. 4 Task API. 5 Search, filter, sort. 6 Activity log (SKIPPED — keep existing `task_activities` table). 7 Dashboard and overdue. 8 Extra test phase (SKIPPED — API tests already added in phases 3, 4, 5, and 7). 9 Frontend, page by page. 10 Docker for all three containers. 11 Deploy to the VM. 12 README, ER diagram, API details, screenshot list, and a check of every PDF requirement.
 Extras (SKIPPED): health check and logging, Kanban board, nightly database backup.
 
 AFTER EACH PHASE

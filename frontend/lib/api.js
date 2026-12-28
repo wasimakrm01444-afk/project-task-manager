@@ -1,0 +1,64 @@
+function formatApiError(data, status) {
+  if (!data) {
+    return `Request failed with status ${status}.`;
+  }
+
+  if (typeof data.detail === "string") {
+    return data.detail;
+  }
+
+  if (Array.isArray(data.detail) && data.detail.length > 0) {
+    return data.detail
+      .map((item) => {
+        const msg = item.msg || "Invalid value";
+        return msg.replace(/^Value error,\s*/i, "");
+      })
+      .join(" ");
+  }
+
+  return `Request failed with status ${status}.`;
+}
+
+export async function apiRequest(path, options = {}) {
+  const { method = "GET", body } = options;
+  const headers = {};
+  const fetchOptions = { method, headers, cache: "no-store" };
+
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    fetchOptions.body = JSON.stringify(body);
+  }
+
+  const response = await fetch(`/api${path}`, fetchOptions);
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  let data = null;
+  const contentType = response.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    data = await response.json();
+  }
+
+  if (!response.ok) {
+    throw new Error(formatApiError(data, response.status));
+  }
+
+  return data;
+}
+
+export function formatDate(value) {
+  if (!value) {
+    return "-";
+  }
+  const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}

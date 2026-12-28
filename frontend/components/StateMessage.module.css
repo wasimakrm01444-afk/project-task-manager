@@ -1,0 +1,32 @@
+.box {
+  background: #ffffff;
+  border: 1px solid #d8dde3;
+  border-radius: 4px;
+  padding: 20px;
+  text-align: center;
+  color: #5f6b7a;
+}
+
+.loading {
+  background: #f9fafb;
+}
+
+.error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.title {
+  margin: 0 0 4px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.message {
+  margin: 0 0 12px;
+}
+
+.message:last-child {
+  margin-bottom: 0;
+}

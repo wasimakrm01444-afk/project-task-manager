@@ -1,0 +1,26 @@
+.formCard {
+  margin-bottom: 24px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.projectName {
+  font-weight: 600;
+}
+
+.description {
+  color: #4b5563;
+}
+
+.dateCol {
+  width: 130px;
+  white-space: nowrap;
+  color: #5f6b7a;
+}
+
+.actionCol {
+  width: 90px;
+}

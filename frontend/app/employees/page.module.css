@@ -1,0 +1,19 @@
+.formCard {
+  margin-bottom: 24px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 12px;
+}
+
+.empName {
+  font-weight: 600;
+}
+
+.dateCol {
+  width: 130px;
+  white-space: nowrap;
+  color: #5f6b7a;
+}
