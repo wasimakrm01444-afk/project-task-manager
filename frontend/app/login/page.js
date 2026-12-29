@@ -27,12 +27,12 @@ export default function LoginPage() {
 
     setSubmitting(true);
     try {
-      await apiRequest("/auth/login", {
+      const user = await apiRequest("/auth/login", {
         method: "POST",
         body: { username: username.trim(), password },
         redirectOn401: false,
       });
-      router.replace("/");
+      router.replace(user?.must_change_password ? "/change-password" : "/");
     } catch (err) {
       setError(err.message || "Could not sign in.");
     } finally {

@@ -34,6 +34,19 @@ class EmployeeRepository(BaseRepository[Employee]):
         )
         return list(self.db.scalars(stmt).all())
 
+    def update_password(
+        self,
+        employee: Employee,
+        *,
+        password_hash: str,
+        must_change_password: bool,
+    ) -> Employee:
+        """Replace password hash, update reset flag, and invalidate older sessions."""
+        employee.password_hash = password_hash
+        employee.must_change_password = must_change_password
+        employee.token_version += 1
+        return employee
+
     def get_alert_counts(self, today: date) -> dict[int, tuple[int, int]]:
         """Return {employee_id: (overdue_count, due_soon_count)} for non-Completed tasks."""
         due_soon_end = today + timedelta(days=2)

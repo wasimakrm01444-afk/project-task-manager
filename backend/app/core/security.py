@@ -28,12 +28,13 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(employee_id: int, username: str) -> str:
-    """Create a signed JWT expiring in 8 hours."""
+def create_access_token(employee_id: int, username: str, token_version: int = 0) -> str:
+    """Create a signed JWT expiring in 8 hours with the user's token_version."""
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(employee_id),
         "username": username,
+        "tv": token_version,
         "iat": now,
         "exp": now + timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS),
     }

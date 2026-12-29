@@ -70,6 +70,7 @@ project-task-manager/
 ├── frontend/
 │   ├── app/
 │   │   ├── login/page.js            # Sign-in page (/login)
+│   │   ├── change-password/page.js  # Change password page (/change-password)
 │   │   ├── page.js                  # Admin dashboard / My dashboard (/)
 │   │   ├── projects/page.js         # Projects list & create (/projects)
 │   │   ├── projects/[id]/page.js    # Project detail & task table (/projects/[id])
@@ -103,6 +104,8 @@ erDiagram
         varchar(100) role "NOT NULL"
         bool is_admin "NOT NULL DEFAULT false"
         varchar(255) password_hash "NOT NULL (bcrypt)"
+        bool must_change_password "NOT NULL DEFAULT false"
+        int token_version "NOT NULL DEFAULT 0"
         timestamptz created_at "NOT NULL"
     }
 
@@ -199,7 +202,8 @@ Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an 
 | --- | --- | --- |
 | `POST` | `/api/auth/login` | Sign in with `username` and `password`. Sets `HttpOnly` JWT cookie (`access_token`, 8-hour expiry). Returns `401` on invalid credentials. |
 | `POST` | `/api/auth/logout` | Clears the `access_token` cookie. |
-| `GET` | `/api/auth/me` | Returns the logged-in employee (`401` if not signed in). |
+| `GET` | `/api/auth/me` | Returns the logged-in employee including `must_change_password` (`401` if not signed in). |
+| `POST` | `/api/auth/change-password` | Change password for any logged-in user (`current_password`, `new_password`, `confirm_password`, min 8 chars). Clears `must_change_password`, increments `token_version` to end old sessions, and issues a fresh cookie. |
 
 > All endpoints below require a valid session cookie and return **`401 Unauthorized`** without one.
 
@@ -221,6 +225,7 @@ Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an 
 | `GET` | `/api/employees/{employee_id}` | **Admin only (`403` for employees).** Get one employee (`404` if missing). |
 | `POST` | `/api/employees` | **Admin only (`403` for employees).** Create employee with `name`, unique `username`, unique `email`, `role`, and `password` (min 8 chars, bcrypt-hashed). No API can set `is_admin`. Returns `201`, `409` duplicate username/email, `422` validation error. |
 | `POST` | `/api/employees/{employee_id}/alert` | **Admin only (`403` for employees).** Email the employee (recipient read from DB) with a required custom message (max 500 chars) and their overdue + due-within-2-days tasks via Gmail SMTP (`STARTTLS`). Returns `404` missing employee, `422` invalid message or no alertable tasks, `503` SMTP not configured, `502` mail send failure. |
+| `POST` | `/api/employees/{employee_id}/reset-password` | **Admin only (`403` for employees).** Generates a random temporary password (returned once with `Cache-Control: no-store`, never logged), sets `must_change_password = true`, and increments `token_version` to end all existing sessions. Until changed, all app endpoints return `403`. |
 
 ### Projects
 | Method | Path | Description |

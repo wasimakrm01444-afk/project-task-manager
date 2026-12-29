@@ -8,11 +8,11 @@ from app.models.employee import Employee
 from app.repositories.employee_repository import EmployeeRepository
 
 
-def get_current_user(
+def get_authenticated_user(
     access_token: str | None = Cookie(default=None, alias=ACCESS_TOKEN_COOKIE_NAME),
     db: Session = Depends(get_db),
 ) -> Employee:
-    """Require a valid signed HttpOnly session cookie for protected API routes."""
+    """Verify the signed cookie and token_version (allows must_change_password users)."""
     if not access_token:
         raise UnauthorizedError("Authentication required.")
 
@@ -25,11 +25,24 @@ def get_current_user(
     except (TypeError, ValueError) as exc:
         raise UnauthorizedError("Invalid or expired session.") from exc
 
+    token_version = payload.get("tv")
+    if type(token_version) is not int:
+        raise UnauthorizedError("Invalid or expired session.")
+
     employee = EmployeeRepository(db).get_by_id(employee_id)
-    if employee is None:
+    if employee is None or employee.token_version != token_version:
         raise UnauthorizedError("Invalid or expired session.")
 
     return employee
+
+
+def get_current_user(
+    current_user: Employee = Depends(get_authenticated_user),
+) -> Employee:
+    """Require an authenticated user who is not forced to change their password."""
+    if current_user.must_change_password:
+        raise ForbiddenError("You must change your password before continuing.")
+    return current_user
 
 
 def require_admin(current_user: Employee = Depends(get_current_user)) -> Employee:

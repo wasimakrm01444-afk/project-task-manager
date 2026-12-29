@@ -86,6 +86,17 @@ class EmployeeResponse(BaseModel):
     email: str
     role: str
     is_admin: bool = False
+    must_change_password: bool = False
     overdue_count: int = 0
     due_soon_count: int = 0
     created_at: datetime
+
+
+class EmployeePasswordResetResponse(BaseModel):
+    """Returned once after an admin resets an employee's password."""
+
+    employee_id: int
+    username: str
+    name: str
+    temporary_password: str
+    detail: str

@@ -1,3 +1,5 @@
+import secrets
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -10,6 +12,7 @@ from app.repositories.employee_repository import EmployeeRepository
 from app.schemas.employee import (
     EmployeeAlertRequest,
     EmployeeCreate,
+    EmployeePasswordResetResponse,
     EmployeeResponse,
     EmployeeSummaryResponse,
 )
@@ -33,6 +36,7 @@ class EmployeeService:
             email=employee.email,
             role=employee.role,
             is_admin=employee.is_admin,
+            must_change_password=employee.must_change_password,
             overdue_count=overdue_count,
             due_soon_count=due_soon_count,
             created_at=employee.created_at,
@@ -115,3 +119,35 @@ class EmployeeService:
             due_soon_tasks=due_soon_tasks,
         )
         return {"detail": f"Alert email sent to {employee.name}."}
+
+    def reset_password(
+        self,
+        employee_id: int,
+        current_admin: Employee,
+    ) -> EmployeePasswordResetResponse:
+        employee = self.repo.get_by_id(employee_id)
+        if employee is None:
+            raise NotFoundError(f"Employee with id {employee_id} not found.")
+
+        if employee.id == current_admin.id:
+            raise BusinessValidationError(
+                "Use Change Password to update your own password."
+            )
+
+        # Generate a cryptographically random temporary password; never log or store it in plain text.
+        temporary_password = secrets.token_urlsafe(12)
+        self.repo.update_password(
+            employee,
+            password_hash=hash_password(temporary_password),
+            must_change_password=True,
+        )
+        self.db.commit()
+        self.db.refresh(employee)
+
+        return EmployeePasswordResetResponse(
+            employee_id=employee.id,
+            username=employee.username,
+            name=employee.name,
+            temporary_password=temporary_password,
+            detail="Temporary password generated. Copy it now; it will not be shown again.",
+        )

@@ -40,7 +40,48 @@
 }
 
 .empTable {
-  min-width: 820px;
+  min-width: 960px;
+}
+
+.resetCard {
+  margin-bottom: 24px;
+  border-left: 4px solid #b91c1c;
+  background: #fef2f2;
+}
+
+.tempPasswordRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tempPassword {
+  padding: 6px 12px;
+  border: 1px solid #fca5a5;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  user-select: all;
+}
+
+.mustChangeTag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.resetCol {
+  width: 138px;
+  white-space: nowrap;
 }
 
 .empName {

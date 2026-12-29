@@ -39,6 +39,7 @@ export default function AuthShell({ children }) {
             prev &&
             prev.id === me.id &&
             prev.is_admin === me.is_admin &&
+            prev.must_change_password === me.must_change_password &&
             prev.name === me.name
           ) {
             return prev;
@@ -101,6 +102,17 @@ export default function AuthShell({ children }) {
     };
   }, [isLoginPage, checkSession]);
 
+  // Force users whose password was reset onto /change-password until updated.
+  useEffect(() => {
+    if (
+      !isLoginPage &&
+      user?.must_change_password &&
+      pathname !== "/change-password"
+    ) {
+      router.replace("/change-password");
+    }
+  }, [isLoginPage, user, pathname, router]);
+
   if (isLoginPage) {
     return <main className="pageContainer">{children}</main>;
   }
@@ -130,6 +142,14 @@ export default function AuthShell({ children }) {
     return (
       <main className="pageContainer">
         <StateMessage kind="loading" message="Redirecting to sign in..." />
+      </main>
+    );
+  }
+
+  if (user.must_change_password && pathname !== "/change-password") {
+    return (
+      <main className="pageContainer">
+        <StateMessage kind="loading" message="Redirecting to change password..." />
       </main>
     );
   }

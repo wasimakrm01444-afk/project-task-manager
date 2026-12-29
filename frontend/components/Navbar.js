@@ -18,7 +18,10 @@ export default function Navbar({ user }) {
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || user?.is_admin);
+  const mustChange = Boolean(user?.must_change_password);
+  const visibleItems = mustChange
+    ? []
+    : NAV_ITEMS.filter((item) => !item.adminOnly || user?.is_admin);
 
   function isActive(href) {
     if (href === "/") {
@@ -64,6 +67,12 @@ export default function Navbar({ user }) {
               {user.name}
               {user.is_admin ? " (Admin)" : ""}
             </span>
+            <Link
+              href="/change-password"
+              className={`${styles.link} ${isActive("/change-password") ? styles.active : ""}`}
+            >
+              Change password
+            </Link>
             <button
               type="button"
               className="btn btnSmall"

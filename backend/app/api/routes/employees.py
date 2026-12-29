@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_admin
@@ -7,6 +7,7 @@ from app.models.employee import Employee
 from app.schemas.employee import (
     EmployeeAlertRequest,
     EmployeeCreate,
+    EmployeePasswordResetResponse,
     EmployeeResponse,
     EmployeeSummaryResponse,
 )
@@ -55,3 +56,15 @@ def send_employee_alert(
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     return EmployeeService(db).send_alert(employee_id, payload)
+
+
+@router.post("/{employee_id}/reset-password", response_model=EmployeePasswordResetResponse)
+def reset_employee_password(
+    employee_id: int,
+    response: Response,
+    current_admin: Employee = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> EmployeePasswordResetResponse:
+    # Ensure the one-time temporary password is never cached by browsers or proxies.
+    response.headers["Cache-Control"] = "no-store"
+    return EmployeeService(db).reset_password(employee_id, current_admin)

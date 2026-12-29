@@ -63,6 +63,7 @@ def test_logout_clears_session_cookie(auth_client: TestClient) -> None:
 def test_all_protected_apis_return_401_without_login(client: TestClient) -> None:
     checks = [
         ("GET", "/api/auth/me"),
+        ("POST", "/api/auth/change-password"),
         ("GET", "/api/dashboard"),
         ("GET", "/api/dashboard/me"),
         ("GET", "/api/progress"),
@@ -70,6 +71,7 @@ def test_all_protected_apis_return_401_without_login(client: TestClient) -> None
         ("GET", "/api/employees/1"),
         ("POST", "/api/employees"),
         ("POST", "/api/employees/1/alert"),
+        ("POST", "/api/employees/1/reset-password"),
         ("GET", "/api/projects"),
         ("GET", "/api/projects/1"),
         ("POST", "/api/projects"),

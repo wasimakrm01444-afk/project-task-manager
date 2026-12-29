@@ -44,6 +44,12 @@ export default function EmployeesPage() {
   const [alertSuccess, setAlertSuccess] = useState("");
   const [alertBannerError, setAlertBannerError] = useState("");
 
+  // One-time password reset result (kept only in memory, never saved in browser storage).
+  const [resettingId, setResettingId] = useState(null);
+  const [resetResult, setResetResult] = useState(null);
+  const [resetError, setResetError] = useState("");
+  const [copiedReset, setCopiedReset] = useState(false);
+
   const loadEmployees = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -63,6 +69,8 @@ export default function EmployeesPage() {
     } else {
       setEmployees([]);
       setAlertTarget(null);
+      setResetResult(null);
+      setResetError("");
       setLoading(false);
     }
   }, [isAdmin, loadEmployees]);
@@ -164,6 +172,44 @@ export default function EmployeesPage() {
     } finally {
       setSendingAlert(false);
     }
+  }
+
+  async function handleResetPassword(emp) {
+    const confirmed = window.confirm(
+      `Reset password for ${emp.name} (${emp.username})? Their current sessions will end and they will have to set a new password on next sign-in.`
+    );
+    if (!confirmed) return;
+
+    setResetError("");
+    setResetResult(null);
+    setCopiedReset(false);
+    setResettingId(emp.id);
+    try {
+      const result = await apiRequest(`/employees/${emp.id}/reset-password`, {
+        method: "POST",
+      });
+      setResetResult(result);
+      await loadEmployees();
+    } catch (err) {
+      setResetError(err.message || "Could not reset password.");
+    } finally {
+      setResettingId(null);
+    }
+  }
+
+  async function handleCopyTempPassword() {
+    if (!resetResult?.temporary_password || !navigator?.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(resetResult.temporary_password);
+      setCopiedReset(true);
+    } catch (_err) {
+      setCopiedReset(false);
+    }
+  }
+
+  function dismissResetResult() {
+    setResetResult(null);
+    setCopiedReset(false);
   }
 
   if (!isAdmin) {
@@ -271,6 +317,29 @@ export default function EmployeesPage() {
         </form>
       </div>
 
+      {resetError && (
+        <p className="formError" role="alert">
+          {resetError}
+        </p>
+      )}
+      {resetResult && (
+        <div className={`card ${styles.resetCard}`} role="region" aria-label="Temporary password">
+          <h2 className="sectionTitle">Temporary Password for {resetResult.name}</h2>
+          <p className={styles.alertMeta}>
+            Username: <strong>{resetResult.username}</strong>. {resetResult.detail}
+          </p>
+          <div className={styles.tempPasswordRow}>
+            <code className={styles.tempPassword}>{resetResult.temporary_password}</code>
+            <button type="button" className="btn btnSmall btnPrimary" onClick={handleCopyTempPassword}>
+              {copiedReset ? "Copied" : "Copy"}
+            </button>
+            <button type="button" className="btn btnSmall" onClick={dismissResetResult}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {alertSuccess && (
         <p className={styles.alertSuccess} role="status">
           {alertSuccess}
@@ -352,6 +421,7 @@ export default function EmployeesPage() {
                 <th className={styles.numCol}>Due in 2 days</th>
                 <th className={styles.dateCol}>Added</th>
                 <th className={styles.actionCol}>Alert</th>
+                <th className={styles.resetCol}>Password</th>
               </tr>
             </thead>
             <tbody>
@@ -359,7 +429,12 @@ export default function EmployeesPage() {
                 const canAlert = emp.overdue_count > 0 || emp.due_soon_count > 0;
                 return (
                   <tr key={emp.id}>
-                    <td className={styles.empName}>{emp.name}</td>
+                    <td className={styles.empName}>
+                      {emp.name}
+                      {emp.must_change_password && (
+                        <span className={styles.mustChangeTag}>Reset pending</span>
+                      )}
+                    </td>
                     <td>{emp.username}</td>
                     <td>{emp.email}</td>
                     <td>{emp.role}</td>
@@ -390,6 +465,16 @@ export default function EmployeesPage() {
                       ) : (
                         <span className={styles.noneText}>-</span>
                       )}
+                    </td>
+                    <td className={styles.resetCol}>
+                      <button
+                        type="button"
+                        className="btn btnSmall"
+                        onClick={() => handleResetPassword(emp)}
+                        disabled={resettingId === emp.id}
+                      >
+                        {resettingId === emp.id ? "Resetting..." : "Reset password"}
+                      </button>
                     </td>
                   </tr>
                 );
