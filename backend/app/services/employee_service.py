@@ -4,10 +4,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.dates import get_today_ist
-from app.core.exceptions import BusinessValidationError, ConflictError, NotFoundError
+from app.core.exceptions import (
+    BusinessValidationError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+)
 from app.core.mailer import send_employee_alert_email
+from app.core.permissions import can_access_employee, resolve_company_scope
 from app.core.security import hash_password
 from app.models.employee import Employee
+from app.repositories.company_repository import CompanyRepository
 from app.repositories.employee_repository import EmployeeRepository
 from app.schemas.employee import (
     EmployeeAlertRequest,
@@ -22,6 +29,7 @@ class EmployeeService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.repo = EmployeeRepository(db)
+        self.company_repo = CompanyRepository(db)
 
     def _to_response(
         self,
@@ -31,44 +39,85 @@ class EmployeeService:
     ) -> EmployeeResponse:
         return EmployeeResponse(
             id=employee.id,
+            company_id=employee.company_id,
+            company_name=employee.company_name,
             name=employee.name,
             username=employee.username,
             email=employee.email,
             role=employee.role,
             is_admin=employee.is_admin,
+            is_super_admin=employee.is_super_admin,
             must_change_password=employee.must_change_password,
             overdue_count=overdue_count,
             due_soon_count=due_soon_count,
             created_at=employee.created_at,
         )
 
-    def list_employees(self) -> list[EmployeeResponse]:
-        """Full non-admin employee list for admins (admin accounts excluded)."""
+    def _get_scoped_employee(self, employee_id: int, current_user: Employee) -> Employee:
+        employee = self.repo.get_by_id(employee_id)
+        if employee is None or not can_access_employee(current_user, employee):
+            raise NotFoundError(f"Employee with id {employee_id} not found.")
+        return employee
+
+    def _resolve_target_company_id(
+        self,
+        requested_company_id: int | None,
+        current_user: Employee,
+    ) -> int:
+        if current_user.is_super_admin:
+            if requested_company_id is None:
+                return self.company_repo.get_or_create_default().id
+            if self.company_repo.get_by_id(requested_company_id) is None:
+                raise NotFoundError(f"Company with id {requested_company_id} not found.")
+            return requested_company_id
+
+        if (
+            requested_company_id is not None
+            and requested_company_id != current_user.company_id
+        ):
+            raise ForbiddenError("You can only add employees to your own company.")
+        return current_user.company_id
+
+    def list_employees(
+        self,
+        current_user: Employee,
+        company_id: int | None = None,
+    ) -> list[EmployeeResponse]:
+        """Full non-admin employee list for admins (scoped by company, admins excluded)."""
+        scoped_company_id = resolve_company_scope(current_user, company_id)
         today = get_today_ist()
-        alert_counts = self.repo.get_alert_counts(today)
-        employees = self.repo.list_non_admin()
+        alert_counts = self.repo.get_alert_counts(today, company_id=scoped_company_id)
+        employees = self.repo.list_non_admin(company_id=scoped_company_id)
         return [
             self._to_response(emp, *alert_counts.get(emp.id, (0, 0)))
             for emp in employees
         ]
 
-    def list_employee_summaries(self) -> list[EmployeeSummaryResponse]:
+    def list_employee_summaries(
+        self,
+        current_user: Employee,
+        company_id: int | None = None,
+    ) -> list[EmployeeSummaryResponse]:
         """Restricted non-admin list (id, name, role only) for regular employees."""
-        employees = self.repo.list_non_admin()
+        scoped_company_id = resolve_company_scope(current_user, company_id)
+        employees = self.repo.list_non_admin(company_id=scoped_company_id)
         return [
             EmployeeSummaryResponse(id=emp.id, name=emp.name, role=emp.role)
             for emp in employees
         ]
 
-    def get_employee(self, employee_id: int) -> EmployeeResponse:
-        employee = self.repo.get_by_id(employee_id)
-        if employee is None:
-            raise NotFoundError(f"Employee with id {employee_id} not found.")
+    def get_employee(self, employee_id: int, current_user: Employee) -> EmployeeResponse:
+        employee = self._get_scoped_employee(employee_id, current_user)
         today = get_today_ist()
-        alert_counts = self.repo.get_alert_counts(today)
+        alert_counts = self.repo.get_alert_counts(today, company_id=employee.company_id)
         return self._to_response(employee, *alert_counts.get(employee.id, (0, 0)))
 
-    def create_employee(self, data: EmployeeCreate) -> EmployeeResponse:
+    def create_employee(
+        self,
+        data: EmployeeCreate,
+        current_user: Employee,
+    ) -> EmployeeResponse:
+        target_company_id = self._resolve_target_company_id(data.company_id, current_user)
         normalized_email = str(data.email).strip().lower()
         normalized_username = data.username.strip().lower()
 
@@ -78,11 +127,13 @@ class EmployeeService:
             raise ConflictError("An employee with this email already exists.")
 
         employee = Employee(
+            company_id=target_company_id,
             name=data.name,
             username=normalized_username,
             email=normalized_email,
             role=data.role,
             is_admin=False,  # Always false; no API can create an admin.
+            is_super_admin=False,
             password_hash=hash_password(data.password),
         )
         try:
@@ -92,13 +143,16 @@ class EmployeeService:
             self.db.rollback()
             raise ConflictError("An employee with this username or email already exists.") from exc
 
-        self.db.refresh(employee)
-        return self._to_response(employee)
+        refreshed = self.repo.get_by_id(employee.id) or employee
+        return self._to_response(refreshed)
 
-    def send_alert(self, employee_id: int, data: EmployeeAlertRequest) -> dict[str, str]:
-        employee = self.repo.get_by_id(employee_id)
-        if employee is None:
-            raise NotFoundError(f"Employee with id {employee_id} not found.")
+    def send_alert(
+        self,
+        employee_id: int,
+        data: EmployeeAlertRequest,
+        current_user: Employee,
+    ) -> dict[str, str]:
+        employee = self._get_scoped_employee(employee_id, current_user)
 
         if employee.is_admin:
             raise BusinessValidationError("Alerts cannot be sent to admin accounts.")
@@ -125,9 +179,7 @@ class EmployeeService:
         employee_id: int,
         current_admin: Employee,
     ) -> EmployeePasswordResetResponse:
-        employee = self.repo.get_by_id(employee_id)
-        if employee is None:
-            raise NotFoundError(f"Employee with id {employee_id} not found.")
+        employee = self._get_scoped_employee(employee_id, current_admin)
 
         if employee.id == current_admin.id:
             raise BusinessValidationError(

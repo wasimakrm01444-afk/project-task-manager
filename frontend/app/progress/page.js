@@ -119,24 +119,35 @@ function StatusPieChart({ statusCounts }) {
 export default function ProgressPage() {
   const currentUser = useCurrentUser();
   const isAdmin = Boolean(currentUser?.is_admin);
+  const isSuperAdmin = Boolean(currentUser?.is_super_admin);
 
   const [data, setData] = useState(null);
+  const [companies, setCompanies] = useState([]);
+  const [filterCompanyId, setFilterCompanyId] = useState("");
   const [mode, setMode] = useState("weekly");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    apiRequest("/companies")
+      .then((list) => setCompanies(list))
+      .catch(() => setCompanies([]));
+  }, [isSuperAdmin]);
 
   const loadProgress = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const result = await apiRequest("/progress");
+      const query = isSuperAdmin && filterCompanyId ? `?company_id=${filterCompanyId}` : "";
+      const result = await apiRequest(`/progress${query}`);
       setData(result);
     } catch (err) {
       setError(err.message || "Could not load progress data.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isSuperAdmin, filterCompanyId]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -220,6 +231,24 @@ export default function ProgressPage() {
             person.
           </p>
         </div>
+        {isSuperAdmin && (
+          <div className="field" style={{ margin: 0, minWidth: "200px" }}>
+            <label htmlFor="filter-progress-company">Filter by company</label>
+            <select
+              id="filter-progress-company"
+              className="select"
+              value={filterCompanyId}
+              onChange={(e) => setFilterCompanyId(e.target.value)}
+            >
+              <option value="">All companies</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className={styles.topGrid}>

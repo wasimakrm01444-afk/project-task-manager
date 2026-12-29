@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_admin
 from app.core.database import get_db
+from app.models.employee import Employee
 from app.models.enums import TaskStatus
 from app.repositories.task_repository import SortOrder, TaskSortBy
 from app.schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
@@ -18,48 +19,53 @@ router = APIRouter(
 
 
 @router.get("", response_model=list[ProjectResponse])
-def list_projects(db: Session = Depends(get_db)) -> list[ProjectResponse]:
-    return ProjectService(db).list_projects()
+def list_projects(
+    company_id: int | None = None,
+    current_user: Employee = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[ProjectResponse]:
+    return ProjectService(db).list_projects(current_user, company_id=company_id)
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)
-def get_project(project_id: int, db: Session = Depends(get_db)) -> ProjectResponse:
-    return ProjectService(db).get_project(project_id)
+def get_project(
+    project_id: int,
+    current_user: Employee = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProjectResponse:
+    return ProjectService(db).get_project(project_id, current_user)
 
 
 @router.post(
     "",
     response_model=ProjectResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_admin)],
 )
 def create_project(
     payload: ProjectCreate,
+    current_admin: Employee = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> ProjectResponse:
-    return ProjectService(db).create_project(payload)
+    return ProjectService(db).create_project(payload, current_admin)
 
 
-@router.patch(
-    "/{project_id}",
-    response_model=ProjectResponse,
-    dependencies=[Depends(require_admin)],
-)
+@router.patch("/{project_id}", response_model=ProjectResponse)
 def update_project(
     project_id: int,
     payload: ProjectUpdate,
+    current_admin: Employee = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> ProjectResponse:
-    return ProjectService(db).update_project(project_id, payload)
+    return ProjectService(db).update_project(project_id, payload, current_admin)
 
 
-@router.delete(
-    "/{project_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_admin)],
-)
-def delete_project(project_id: int, db: Session = Depends(get_db)) -> Response:
-    ProjectService(db).delete_project(project_id)
+@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_project(
+    project_id: int,
+    current_admin: Employee = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    ProjectService(db).delete_project(project_id, current_admin)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -72,10 +78,12 @@ def list_project_tasks(
     search: str | None = None,
     sort_by: TaskSortBy = "created_at",
     sort_order: SortOrder | None = None,
+    current_user: Employee = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[TaskResponse]:
     return TaskService(db).list_tasks_by_project(
         project_id,
+        current_user=current_user,
         status=status_filter,
         assigned_to=assigned_to,
         unassigned=unassigned,

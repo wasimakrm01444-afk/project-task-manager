@@ -64,6 +64,9 @@ def test_all_protected_apis_return_401_without_login(client: TestClient) -> None
     checks = [
         ("GET", "/api/auth/me"),
         ("POST", "/api/auth/change-password"),
+        ("GET", "/api/companies"),
+        ("POST", "/api/companies"),
+        ("PATCH", "/api/companies/1"),
         ("GET", "/api/dashboard"),
         ("GET", "/api/dashboard/me"),
         ("GET", "/api/progress"),

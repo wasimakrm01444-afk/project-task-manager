@@ -4,6 +4,7 @@ from sqlalchemy import case, nulls_last, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import TaskPriority, TaskStatus
+from app.models.project import Project
 from app.models.task import Task
 from app.repositories.base import BaseRepository
 
@@ -26,6 +27,7 @@ class TaskRepository(BaseRepository[Task]):
     def list_filtered(
         self,
         *,
+        company_id: int | None = None,
         project_id: int | None = None,
         status: TaskStatus | None = None,
         assigned_to: int | None = None,
@@ -34,7 +36,10 @@ class TaskRepository(BaseRepository[Task]):
         sort_by: TaskSortBy = "created_at",
         sort_order: SortOrder | None = None,
     ) -> list[Task]:
-        stmt = select(Task)
+        stmt = select(Task).join(Project, Project.id == Task.project_id)
+
+        if company_id is not None:
+            stmt = stmt.where(Project.company_id == company_id)
 
         if project_id is not None:
             stmt = stmt.where(Task.project_id == project_id)

@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.models import (
+    Company,
     Employee,
     Project,
     Task,
@@ -16,6 +17,16 @@ from app.models import (
     TaskPriority,
     TaskStatus,
 )
+from app.repositories.company_repository import DEFAULT_COMPANY_NAME
+
+
+def get_or_create_default_company(db: Session) -> Company:
+    company = db.scalar(select(Company).where(Company.name == DEFAULT_COMPANY_NAME))
+    if company is None:
+        company = Company(name=DEFAULT_COMPANY_NAME)
+        db.add(company)
+        db.flush()
+    return company
 
 
 def get_today_ist() -> date:
@@ -24,7 +35,11 @@ def get_today_ist() -> date:
     return datetime.now(tz).date()
 
 
-def seed_employees(db: Session, demo_password_hash: str) -> tuple[dict[str, Employee], int]:
+def seed_employees(
+    db: Session,
+    demo_password_hash: str,
+    company_id: int,
+) -> tuple[dict[str, Employee], int]:
     """Insert sample employees (or backfill missing login fields) safely."""
     sample_employees = [
         {
@@ -68,6 +83,7 @@ def seed_employees(db: Session, demo_password_hash: str) -> tuple[dict[str, Empl
             continue
 
         employee = Employee(
+            company_id=company_id,
             name=data["name"],
             username=data["username"],
             email=data["email"],
@@ -82,7 +98,7 @@ def seed_employees(db: Session, demo_password_hash: str) -> tuple[dict[str, Empl
     return employees_by_email, created_count
 
 
-def seed_projects(db: Session) -> tuple[dict[str, Project], int]:
+def seed_projects(db: Session, company_id: int) -> tuple[dict[str, Project], int]:
     """Insert sample projects if their name does not already exist."""
     sample_projects = [
         {
@@ -109,7 +125,7 @@ def seed_projects(db: Session) -> tuple[dict[str, Project], int]:
             projects_by_name[data["name"]] = existing
             continue
 
-        project = Project(**data)
+        project = Project(company_id=company_id, **data)
         db.add(project)
         db.flush()
         projects_by_name[data["name"]] = project
@@ -271,8 +287,9 @@ def main() -> None:
     today = get_today_ist()
     with SessionLocal() as db:
         try:
-            employees, new_employees = seed_employees(db, demo_password_hash)
-            projects, new_projects = seed_projects(db)
+            default_company = get_or_create_default_company(db)
+            employees, new_employees = seed_employees(db, demo_password_hash, default_company.id)
+            projects, new_projects = seed_projects(db, default_company.id)
             new_tasks, new_activities = seed_tasks_and_activities(db, projects, employees, today)
             db.commit()
         except Exception:

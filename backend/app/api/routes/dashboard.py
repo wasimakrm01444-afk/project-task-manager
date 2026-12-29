@@ -10,13 +10,13 @@ from app.services.dashboard_service import DashboardService
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
 
-@router.get(
-    "",
-    response_model=DashboardResponse,
-    dependencies=[Depends(require_admin)],
-)
-def get_dashboard(db: Session = Depends(get_db)) -> DashboardResponse:
-    return DashboardService(db).get_summary()
+@router.get("", response_model=DashboardResponse)
+def get_dashboard(
+    company_id: int | None = None,
+    current_admin: Employee = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> DashboardResponse:
+    return DashboardService(db).get_summary(current_user=current_admin, company_id=company_id)
 
 
 @router.get("/me", response_model=EmployeeDashboardResponse)

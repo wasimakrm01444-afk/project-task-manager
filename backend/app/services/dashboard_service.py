@@ -3,6 +3,8 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.dates import calculate_is_overdue, get_today_ist
+from app.core.permissions import resolve_company_scope
+from app.models.employee import Employee
 from app.models.enums import TaskStatus
 from app.repositories.dashboard_repository import DashboardRepository
 from app.schemas.dashboard import (
@@ -18,31 +20,42 @@ class DashboardService:
     def __init__(self, db: Session) -> None:
         self.repo = DashboardRepository(db)
 
-    def get_summary(self) -> DashboardResponse:
+    def get_summary(
+        self,
+        current_user: Employee | None = None,
+        company_id: int | None = None,
+    ) -> DashboardResponse:
+        scoped_company_id = (
+            resolve_company_scope(current_user, company_id)
+            if current_user is not None
+            else company_id
+        )
         today = get_today_ist()
-        by_status = self.repo.count_tasks_by_status()
+        by_status = self.repo.count_tasks_by_status(company_id=scoped_company_id)
 
         employee_counts = [
             EmployeeTaskCount(employee_id=emp_id, name=name, task_count=count)
-            for emp_id, name, count in self.repo.count_tasks_per_employee()
+            for emp_id, name, count in self.repo.count_tasks_per_employee(
+                company_id=scoped_company_id
+            )
         ]
         employee_counts.append(
             EmployeeTaskCount(
                 employee_id=None,
                 name="Unassigned",
-                task_count=self.repo.count_unassigned_tasks(),
+                task_count=self.repo.count_unassigned_tasks(company_id=scoped_company_id),
             )
         )
 
         return DashboardResponse(
-            total_projects=self.repo.count_projects(),
-            total_tasks=self.repo.count_tasks(),
+            total_projects=self.repo.count_projects(company_id=scoped_company_id),
+            total_tasks=self.repo.count_tasks(company_id=scoped_company_id),
             status_counts=StatusCounts(
                 todo=by_status.get(TaskStatus.TODO, 0),
                 in_progress=by_status.get(TaskStatus.IN_PROGRESS, 0),
                 completed=by_status.get(TaskStatus.COMPLETED, 0),
             ),
-            overdue_tasks=self.repo.count_overdue_tasks(today),
+            overdue_tasks=self.repo.count_overdue_tasks(today, company_id=scoped_company_id),
             tasks_per_employee=employee_counts,
         )
 

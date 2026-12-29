@@ -53,7 +53,14 @@ def _create_overdue_task(
     status: TaskStatus = TaskStatus.IN_PROGRESS,
     days_offset: int = -3,
 ) -> tuple[Project, Task]:
-    project = Project(name="Reminder Project", description="Testing overdue email reminders")
+    from app.repositories.company_repository import CompanyRepository
+
+    default_company = CompanyRepository(db_session).get_or_create_default()
+    project = Project(
+        company_id=default_company.id,
+        name="Reminder Project",
+        description="Testing overdue email reminders",
+    )
     db_session.add(project)
     db_session.flush()
 

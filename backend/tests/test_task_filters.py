@@ -10,10 +10,14 @@ from app.models import Employee, Project, Task, TaskPriority, TaskStatus
 
 def _seed_filter_data(db_session: Session) -> tuple[Project, Project, Employee, Employee]:
     """Insert predictable data directly into the test database for filter/sort tests."""
-    p1 = Project(name="Alpha", description="First project")
-    p2 = Project(name="Empty Beta", description="No tasks here")
+    from app.repositories.company_repository import CompanyRepository
+
+    company = CompanyRepository(db_session).get_or_create_default()
+    p1 = Project(company_id=company.id, name="Alpha", description="First project")
+    p2 = Project(company_id=company.id, name="Empty Beta", description="No tasks here")
     pw_hash = hash_password("Password123")
     e1 = Employee(
+        company_id=company.id,
         name="Aarav",
         username="aarav",
         email="aarav@example.com",
@@ -21,6 +25,7 @@ def _seed_filter_data(db_session: Session) -> tuple[Project, Project, Employee, 
         password_hash=pw_hash,
     )
     e2 = Employee(
+        company_id=company.id,
         name="Priya",
         username="priya",
         email="priya@example.com",

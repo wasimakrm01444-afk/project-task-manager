@@ -15,6 +15,7 @@ def _trim_required(value: object, field_name: str) -> str:
 class ProjectCreate(BaseModel):
     name: str = Field(max_length=150)
     description: str
+    company_id: int | None = None
 
     @field_validator("name", mode="before")
     @classmethod
@@ -47,6 +48,8 @@ class ProjectResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    company_id: int
+    company_name: str = ""
     name: str
     description: str
     created_at: datetime

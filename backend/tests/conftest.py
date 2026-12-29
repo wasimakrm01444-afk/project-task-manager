@@ -14,7 +14,9 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import hash_password
 from app.main import app
+from app.models.company import Company
 from app.models.employee import Employee
+from app.repositories.company_repository import DEFAULT_COMPANY_NAME
 
 TEST_USER_USERNAME = "tester"
 TEST_USER_PASSWORD = "TestPassword123"
@@ -96,7 +98,7 @@ def db_session(test_engine) -> Generator[Session, None, None]:
     with test_engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE TABLE task_activities, tasks, projects, employees "
+                "TRUNCATE TABLE task_activities, tasks, projects, employees, companies "
                 "RESTART IDENTITY CASCADE"
             )
         )
@@ -124,14 +126,25 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 
 
 @pytest.fixture()
-def test_user(db_session: Session) -> Employee:
-    """Regular non-admin employee."""
+def default_company(db_session: Session) -> Company:
+    company = Company(name=DEFAULT_COMPANY_NAME)
+    db_session.add(company)
+    db_session.commit()
+    db_session.refresh(company)
+    return company
+
+
+@pytest.fixture()
+def test_user(db_session: Session, default_company: Company) -> Employee:
+    """Regular non-admin employee in Default Company."""
     user = Employee(
+        company_id=default_company.id,
         name="Test User",
         username=TEST_USER_USERNAME,
         email="tester@example.com",
         role="Tester",
         is_admin=False,
+        is_super_admin=False,
         password_hash=hash_password(TEST_USER_PASSWORD),
     )
     db_session.add(user)
@@ -141,14 +154,16 @@ def test_user(db_session: Session) -> Employee:
 
 
 @pytest.fixture()
-def admin_user(db_session: Session) -> Employee:
-    """Admin account (excluded from assignee lists, dashboard, and progress)."""
+def admin_user(db_session: Session, default_company: Company) -> Employee:
+    """Super Admin account in Default Company (excluded from assignee lists, dashboard, progress)."""
     admin = Employee(
+        company_id=default_company.id,
         name="Test Admin",
         username=ADMIN_USER_USERNAME,
         email="admin_test@example.com",
-        role="Administrator",
+        role="Super Administrator",
         is_admin=True,
+        is_super_admin=True,
         password_hash=hash_password(ADMIN_USER_PASSWORD),
     )
     db_session.add(admin)

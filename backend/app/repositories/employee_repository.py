@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.employee import Employee
 from app.models.enums import TaskStatus
@@ -14,24 +14,43 @@ class EmployeeRepository(BaseRepository[Employee]):
     def __init__(self, db: Session) -> None:
         super().__init__(db, Employee)
 
+    def get_by_id(self, entity_id: int) -> Employee | None:
+        stmt = (
+            select(Employee)
+            .options(joinedload(Employee.company))
+            .where(Employee.id == entity_id)
+        )
+        return self.db.scalar(stmt)
+
     def get_by_email(self, email: str) -> Employee | None:
-        stmt = select(Employee).where(func.lower(Employee.email) == email.lower())
+        stmt = (
+            select(Employee)
+            .options(joinedload(Employee.company))
+            .where(func.lower(Employee.email) == email.lower())
+        )
         return self.db.scalar(stmt)
 
     def get_by_username(self, username: str) -> Employee | None:
-        stmt = select(Employee).where(func.lower(Employee.username) == username.lower())
+        stmt = (
+            select(Employee)
+            .options(joinedload(Employee.company))
+            .where(func.lower(Employee.username) == username.lower())
+        )
         return self.db.scalar(stmt)
 
     def list_all(self) -> list[Employee]:
-        stmt = select(Employee).order_by(Employee.id.asc())
+        stmt = select(Employee).options(joinedload(Employee.company)).order_by(Employee.id.asc())
         return list(self.db.scalars(stmt).all())
 
-    def list_non_admin(self) -> list[Employee]:
+    def list_non_admin(self, company_id: int | None = None) -> list[Employee]:
         stmt = (
             select(Employee)
+            .options(joinedload(Employee.company))
             .where(Employee.is_admin.is_(False))
             .order_by(Employee.id.asc())
         )
+        if company_id is not None:
+            stmt = stmt.where(Employee.company_id == company_id)
         return list(self.db.scalars(stmt).all())
 
     def update_password(
@@ -47,15 +66,25 @@ class EmployeeRepository(BaseRepository[Employee]):
         employee.token_version += 1
         return employee
 
-    def get_alert_counts(self, today: date) -> dict[int, tuple[int, int]]:
+    def get_alert_counts(
+        self,
+        today: date,
+        company_id: int | None = None,
+    ) -> dict[int, tuple[int, int]]:
         """Return {employee_id: (overdue_count, due_soon_count)} for non-Completed tasks."""
         due_soon_end = today + timedelta(days=2)
-        stmt = select(Task.assigned_to, Task.due_date).where(
-            Task.assigned_to.is_not(None),
-            Task.due_date.is_not(None),
-            Task.status != TaskStatus.COMPLETED,
-            Task.due_date <= due_soon_end,
+        stmt = (
+            select(Task.assigned_to, Task.due_date)
+            .join(Project, Project.id == Task.project_id)
+            .where(
+                Task.assigned_to.is_not(None),
+                Task.due_date.is_not(None),
+                Task.status != TaskStatus.COMPLETED,
+                Task.due_date <= due_soon_end,
+            )
         )
+        if company_id is not None:
+            stmt = stmt.where(Project.company_id == company_id)
         counts: dict[int, list[int]] = {}
         for emp_id, due_date in self.db.execute(stmt).all():
             bucket = counts.setdefault(emp_id, [0, 0])

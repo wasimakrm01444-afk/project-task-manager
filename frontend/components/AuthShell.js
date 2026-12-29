@@ -38,7 +38,9 @@ export default function AuthShell({ children }) {
           if (
             prev &&
             prev.id === me.id &&
+            prev.company_id === me.company_id &&
             prev.is_admin === me.is_admin &&
+            prev.is_super_admin === me.is_super_admin &&
             prev.must_change_password === me.must_change_password &&
             prev.name === me.name
           ) {

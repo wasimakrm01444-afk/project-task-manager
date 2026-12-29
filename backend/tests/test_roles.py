@@ -10,6 +10,7 @@ from create_admin import create_admin
 
 def _setup_world(db_session: Session, emp: Employee) -> tuple[Project, Employee, Task, Task, Task]:
     other = Employee(
+        company_id=emp.company_id,
         name="Other Worker",
         username="otherworker",
         email="other@example.com",
@@ -17,7 +18,11 @@ def _setup_world(db_session: Session, emp: Employee) -> tuple[Project, Employee,
         is_admin=False,
         password_hash=hash_password("Password123"),
     )
-    project = Project(name="Roles Project", description="RBAC test project")
+    project = Project(
+        company_id=emp.company_id,
+        name="Roles Project",
+        description="RBAC test project",
+    )
     db_session.add_all([other, project])
     db_session.flush()
 
@@ -230,6 +235,7 @@ def test_employee_my_dashboard_returns_only_own_tasks_overdue_first(
 
     today = get_today_ist()
     other = Employee(
+        company_id=test_user.company_id,
         name="Other Person",
         username="otherperson",
         email="otherperson@example.com",
@@ -237,7 +243,11 @@ def test_employee_my_dashboard_returns_only_own_tasks_overdue_first(
         is_admin=False,
         password_hash=hash_password("Password123"),
     )
-    project = Project(name="My Dash Project", description="Demo")
+    project = Project(
+        company_id=test_user.company_id,
+        name="My Dash Project",
+        description="Demo",
+    )
     db_session.add_all([other, project])
     db_session.flush()
 

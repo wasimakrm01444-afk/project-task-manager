@@ -5,8 +5,14 @@ from sqlalchemy.orm import Session
 from app.core.dates import calculate_is_overdue, get_today_ist
 from app.core.exceptions import BusinessValidationError, ForbiddenError, NotFoundError
 from app.core.mailer import send_task_reminder_email
+from app.core.permissions import (
+    can_access_project,
+    can_assign_employee_to_project,
+    resolve_company_scope,
+)
 from app.models.employee import Employee
 from app.models.enums import TaskStatus
+from app.models.project import Project
 from app.models.task import Task
 from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.project_repository import ProjectRepository
@@ -37,16 +43,24 @@ class TaskService:
             updated_at=task.updated_at,
         )
 
-    def _ensure_project_exists(self, project_id: int) -> None:
-        if self.project_repo.get_by_id(project_id) is None:
+    def _get_scoped_project(self, project_id: int, current_user: Employee | None) -> Project:
+        project = self.project_repo.get_by_id(project_id)
+        if project is None:
             raise NotFoundError(f"Project with id {project_id} not found.")
+        if current_user is not None and not can_access_project(current_user, project):
+            raise NotFoundError(f"Project with id {project_id} not found.")
+        return project
 
-    def _ensure_assignable_employee(self, employee_id: int) -> None:
+    def _ensure_assignable_employee(self, employee_id: int, project: Project) -> None:
         employee = self.employee_repo.get_by_id(employee_id)
         if employee is None:
             raise NotFoundError(f"Employee with id {employee_id} not found.")
         if employee.is_admin:
             raise BusinessValidationError("Admin accounts cannot be assigned tasks.")
+        if not can_assign_employee_to_project(employee, project):
+            raise BusinessValidationError(
+                "Employee does not belong to this project's company."
+            )
 
     def _validate_due_date_not_past(self, due_date: date | None, today: date) -> None:
         if due_date is not None and due_date < today:
@@ -60,15 +74,21 @@ class TaskService:
                 "Cannot filter by both assigned_to and unassigned=true."
             )
 
-    def _get_task_or_404(self, task_id: int) -> Task:
+    def _get_task_or_404(self, task_id: int, current_user: Employee | None = None) -> Task:
         task = self.repo.get_by_id(task_id)
         if task is None:
             raise NotFoundError(f"Task with id {task_id} not found.")
+        if current_user is not None:
+            project = self.project_repo.get_by_id(task.project_id)
+            if project is None or not can_access_project(current_user, project):
+                raise NotFoundError(f"Task with id {task_id} not found.")
         return task
 
     def list_tasks(
         self,
         *,
+        current_user: Employee | None = None,
+        company_id: int | None = None,
         project_id: int | None = None,
         status: TaskStatus | None = None,
         assigned_to: int | None = None,
@@ -78,8 +98,14 @@ class TaskService:
         sort_order: SortOrder | None = None,
     ) -> list[TaskResponse]:
         self._validate_assignee_filter(assigned_to, unassigned)
+        scoped_company_id = (
+            resolve_company_scope(current_user, company_id)
+            if current_user is not None
+            else company_id
+        )
         today = get_today_ist()
         tasks = self.repo.list_filtered(
+            company_id=scoped_company_id,
             project_id=project_id,
             status=status,
             assigned_to=assigned_to,
@@ -94,6 +120,7 @@ class TaskService:
         self,
         project_id: int,
         *,
+        current_user: Employee | None = None,
         status: TaskStatus | None = None,
         assigned_to: int | None = None,
         unassigned: bool = False,
@@ -101,8 +128,10 @@ class TaskService:
         sort_by: TaskSortBy = "created_at",
         sort_order: SortOrder | None = None,
     ) -> list[TaskResponse]:
-        self._ensure_project_exists(project_id)
+        project = self._get_scoped_project(project_id, current_user)
         return self.list_tasks(
+            current_user=current_user,
+            company_id=project.company_id,
             project_id=project_id,
             status=status,
             assigned_to=assigned_to,
@@ -112,14 +141,18 @@ class TaskService:
             sort_order=sort_order,
         )
 
-    def get_task(self, task_id: int) -> TaskResponse:
-        task = self._get_task_or_404(task_id)
+    def get_task(self, task_id: int, current_user: Employee | None = None) -> TaskResponse:
+        task = self._get_task_or_404(task_id, current_user)
         return self._to_response(task)
 
-    def create_task(self, data: TaskCreate) -> TaskResponse:
-        self._ensure_project_exists(data.project_id)
+    def create_task(
+        self,
+        data: TaskCreate,
+        current_user: Employee | None = None,
+    ) -> TaskResponse:
+        project = self._get_scoped_project(data.project_id, current_user)
         if data.assigned_to is not None:
-            self._ensure_assignable_employee(data.assigned_to)
+            self._ensure_assignable_employee(data.assigned_to, project)
 
         today = get_today_ist()
         self._validate_due_date_not_past(data.due_date, today)
@@ -146,7 +179,8 @@ class TaskService:
         *,
         current_user: Employee | None = None,
     ) -> TaskResponse:
-        task = self._get_task_or_404(task_id)
+        task = self._get_task_or_404(task_id, current_user)
+        project = self._get_scoped_project(task.project_id, current_user)
         changes = data.model_dump(exclude_unset=True)
         today = get_today_ist()
 
@@ -163,7 +197,7 @@ class TaskService:
                 )
 
         if "assigned_to" in changes and changes["assigned_to"] is not None:
-            self._ensure_assignable_employee(changes["assigned_to"])
+            self._ensure_assignable_employee(changes["assigned_to"], project)
 
         # Only reject a past due_date when it is newly set or changed.
         if "due_date" in changes and changes["due_date"] != task.due_date:
@@ -184,13 +218,17 @@ class TaskService:
         self.db.refresh(task)
         return self._to_response(task, today=today)
 
-    def delete_task(self, task_id: int) -> None:
-        task = self._get_task_or_404(task_id)
+    def delete_task(self, task_id: int, current_user: Employee | None = None) -> None:
+        task = self._get_task_or_404(task_id, current_user)
         self.repo.delete(task)
         self.db.commit()
 
-    def send_overdue_reminder(self, task_id: int) -> dict[str, str]:
-        task = self._get_task_or_404(task_id)
+    def send_overdue_reminder(
+        self,
+        task_id: int,
+        current_user: Employee | None = None,
+    ) -> dict[str, str]:
+        task = self._get_task_or_404(task_id, current_user)
         today = get_today_ist()
 
         if not calculate_is_overdue(task.due_date, task.status, today=today):

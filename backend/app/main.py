@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, dashboard, employees, progress, projects, tasks
+from app.api.routes import auth, companies, dashboard, employees, progress, projects, tasks
 from app.core.exceptions import (
     BusinessValidationError,
     ConflictError,
@@ -64,6 +64,7 @@ async def handle_service_unavailable(
 
 # All routes live under /api so the Next.js rewrite keeps the /api prefix.
 app.include_router(auth.router, prefix="/api")
+app.include_router(companies.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(progress.router, prefix="/api")
 app.include_router(employees.router, prefix="/api")

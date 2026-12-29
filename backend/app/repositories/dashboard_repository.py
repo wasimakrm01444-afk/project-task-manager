@@ -15,27 +15,44 @@ class DashboardRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def count_projects(self) -> int:
-        return int(self.db.scalar(select(func.count(Project.id))) or 0)
-
-    def count_tasks(self) -> int:
-        return int(self.db.scalar(select(func.count(Task.id))) or 0)
-
-    def count_tasks_by_status(self) -> dict[TaskStatus, int]:
-        rows = self.db.execute(
-            select(Task.status, func.count(Task.id)).group_by(Task.status)
-        ).all()
-        return {status: int(count) for status, count in rows}
-
-    def count_overdue_tasks(self, today: date) -> int:
-        stmt = select(func.count(Task.id)).where(
-            Task.due_date.is_not(None),
-            Task.due_date < today,
-            Task.status != TaskStatus.COMPLETED,
-        )
+    def count_projects(self, company_id: int | None = None) -> int:
+        stmt = select(func.count(Project.id))
+        if company_id is not None:
+            stmt = stmt.where(Project.company_id == company_id)
         return int(self.db.scalar(stmt) or 0)
 
-    def count_tasks_per_employee(self) -> list[tuple[int, str, int]]:
+    def count_tasks(self, company_id: int | None = None) -> int:
+        stmt = select(func.count(Task.id)).join(Project, Project.id == Task.project_id)
+        if company_id is not None:
+            stmt = stmt.where(Project.company_id == company_id)
+        return int(self.db.scalar(stmt) or 0)
+
+    def count_tasks_by_status(self, company_id: int | None = None) -> dict[TaskStatus, int]:
+        stmt = (
+            select(Task.status, func.count(Task.id))
+            .join(Project, Project.id == Task.project_id)
+            .group_by(Task.status)
+        )
+        if company_id is not None:
+            stmt = stmt.where(Project.company_id == company_id)
+        rows = self.db.execute(stmt).all()
+        return {status: int(count) for status, count in rows}
+
+    def count_overdue_tasks(self, today: date, company_id: int | None = None) -> int:
+        stmt = (
+            select(func.count(Task.id))
+            .join(Project, Project.id == Task.project_id)
+            .where(
+                Task.due_date.is_not(None),
+                Task.due_date < today,
+                Task.status != TaskStatus.COMPLETED,
+            )
+        )
+        if company_id is not None:
+            stmt = stmt.where(Project.company_id == company_id)
+        return int(self.db.scalar(stmt) or 0)
+
+    def count_tasks_per_employee(self, company_id: int | None = None) -> list[tuple[int, str, int]]:
         stmt = (
             select(Employee.id, Employee.name, func.count(Task.id))
             .outerjoin(Task, Task.assigned_to == Employee.id)
@@ -43,10 +60,18 @@ class DashboardRepository:
             .group_by(Employee.id, Employee.name)
             .order_by(Employee.id.asc())
         )
+        if company_id is not None:
+            stmt = stmt.where(Employee.company_id == company_id)
         return [(emp_id, name, int(count)) for emp_id, name, count in self.db.execute(stmt).all()]
 
-    def count_unassigned_tasks(self) -> int:
-        stmt = select(func.count(Task.id)).where(Task.assigned_to.is_(None))
+    def count_unassigned_tasks(self, company_id: int | None = None) -> int:
+        stmt = (
+            select(func.count(Task.id))
+            .join(Project, Project.id == Task.project_id)
+            .where(Task.assigned_to.is_(None))
+        )
+        if company_id is not None:
+            stmt = stmt.where(Project.company_id == company_id)
         return int(self.db.scalar(stmt) or 0)
 
     def list_employee_tasks(self, employee_id: int) -> list[tuple[Task, str]]:

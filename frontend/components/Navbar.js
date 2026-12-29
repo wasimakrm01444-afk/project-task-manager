@@ -7,10 +7,11 @@ import { apiRequest } from "../lib/api";
 import styles from "./Navbar.module.css";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", adminOnly: false },
-  { href: "/projects", label: "Projects", adminOnly: false },
-  { href: "/progress", label: "Progress", adminOnly: true },
-  { href: "/employees", label: "Employees", adminOnly: true },
+  { href: "/", label: "Dashboard", adminOnly: false, superAdminOnly: false },
+  { href: "/projects", label: "Projects", adminOnly: false, superAdminOnly: false },
+  { href: "/progress", label: "Progress", adminOnly: true, superAdminOnly: false },
+  { href: "/employees", label: "Employees", adminOnly: true, superAdminOnly: false },
+  { href: "/companies", label: "Companies", adminOnly: true, superAdminOnly: true },
 ];
 
 export default function Navbar({ user }) {
@@ -21,7 +22,11 @@ export default function Navbar({ user }) {
   const mustChange = Boolean(user?.must_change_password);
   const visibleItems = mustChange
     ? []
-    : NAV_ITEMS.filter((item) => !item.adminOnly || user?.is_admin);
+    : NAV_ITEMS.filter((item) => {
+        if (item.superAdminOnly) return Boolean(user?.is_super_admin);
+        if (item.adminOnly) return Boolean(user?.is_admin);
+        return true;
+      });
 
   function isActive(href) {
     if (href === "/") {
@@ -65,7 +70,11 @@ export default function Navbar({ user }) {
           <div className={styles.userArea}>
             <span className={styles.userName}>
               {user.name}
-              {user.is_admin ? " (Admin)" : ""}
+              {user.is_super_admin
+                ? " (Super Admin)"
+                : user.is_admin
+                ? " (Admin)"
+                : ""}
             </span>
             <Link
               href="/change-password"

@@ -13,12 +13,13 @@ def _trim_required(value: object, field_name: str) -> str:
 
 
 class EmployeeCreate(BaseModel):
-    # No is_admin field here: no API can grant admin access.
+    # No is_admin / is_super_admin field here: no API can grant admin access.
     name: str = Field(max_length=120)
     username: str = Field(max_length=60)
     email: EmailStr = Field(max_length=255)
     role: str = Field(max_length=100)
     password: str = Field(min_length=8)
+    company_id: int | None = None
 
     @field_validator("name", mode="before")
     @classmethod
@@ -81,11 +82,14 @@ class EmployeeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    company_id: int
+    company_name: str = ""
     name: str
     username: str
     email: str
     role: str
     is_admin: bool = False
+    is_super_admin: bool = False
     must_change_password: bool = False
     overdue_count: int = 0
     due_soon_count: int = 0

@@ -23,8 +23,11 @@ function buildDefaultAlertMessage(emp) {
 export default function EmployeesPage() {
   const currentUser = useCurrentUser();
   const isAdmin = Boolean(currentUser?.is_admin);
+  const isSuperAdmin = Boolean(currentUser?.is_super_admin);
 
   const [employees, setEmployees] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [filterCompanyId, setFilterCompanyId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -33,6 +36,7 @@ export default function EmployeesPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
   const [password, setPassword] = useState("");
+  const [companyId, setCompanyId] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -50,30 +54,44 @@ export default function EmployeesPage() {
   const [resetError, setResetError] = useState("");
   const [copiedReset, setCopiedReset] = useState(false);
 
+  const loadCompanies = useCallback(async () => {
+    if (!isSuperAdmin) return;
+    try {
+      const list = await apiRequest("/companies");
+      setCompanies(list);
+      setCompanyId((prev) => prev || (list[0] ? String(list[0].id) : ""));
+    } catch (_err) {
+      setCompanies([]);
+    }
+  }, [isSuperAdmin]);
+
   const loadEmployees = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const data = await apiRequest("/employees");
+      const query = isSuperAdmin && filterCompanyId ? `?company_id=${filterCompanyId}` : "";
+      const data = await apiRequest(`/employees${query}`);
       setEmployees(data);
     } catch (err) {
       setError(err.message || "Could not load employees.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isSuperAdmin, filterCompanyId]);
 
   useEffect(() => {
     if (isAdmin) {
+      loadCompanies();
       loadEmployees();
     } else {
       setEmployees([]);
+      setCompanies([]);
       setAlertTarget(null);
       setResetResult(null);
       setResetError("");
       setLoading(false);
     }
-  }, [isAdmin, loadEmployees]);
+  }, [isAdmin, loadCompanies, loadEmployees]);
 
   async function handleCreate(event) {
     event.preventDefault();
@@ -102,15 +120,19 @@ export default function EmployeesPage() {
 
     setSubmitting(true);
     try {
+      const payload = {
+        name: name.trim(),
+        username: username.trim(),
+        email: email.trim(),
+        role: role.trim(),
+        password,
+      };
+      if (isSuperAdmin && companyId) {
+        payload.company_id = Number(companyId);
+      }
       await apiRequest("/employees", {
         method: "POST",
-        body: {
-          name: name.trim(),
-          username: username.trim(),
-          email: email.trim(),
-          role: role.trim(),
-          password,
-        },
+        body: payload,
       });
       setName("");
       setUsername("");
@@ -296,6 +318,23 @@ export default function EmployeesPage() {
                 placeholder="e.g. Backend Developer"
               />
             </div>
+            {isSuperAdmin && (
+              <div className="field">
+                <label htmlFor="emp-company">Company</label>
+                <select
+                  id="emp-company"
+                  className="select"
+                  value={companyId}
+                  onChange={(e) => setCompanyId(e.target.value)}
+                >
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="field">
               <label htmlFor="emp-password">Password (min 8 characters)</label>
               <input
@@ -393,7 +432,27 @@ export default function EmployeesPage() {
         </div>
       )}
 
-      <h2 className="sectionTitle">Team Directory</h2>
+      <div className="pageHeader">
+        <h2 className="sectionTitle" style={{ margin: 0 }}>Team Directory</h2>
+        {isSuperAdmin && (
+          <div className="field" style={{ margin: 0, minWidth: "200px" }}>
+            <label htmlFor="filter-emp-company">Filter by company</label>
+            <select
+              id="filter-emp-company"
+              className="select"
+              value={filterCompanyId}
+              onChange={(e) => setFilterCompanyId(e.target.value)}
+            >
+              <option value="">All companies</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
       {loading ? (
         <StateMessage kind="loading" message="Loading employees..." />
       ) : error ? (
@@ -414,6 +473,7 @@ export default function EmployeesPage() {
             <thead>
               <tr>
                 <th>Name</th>
+                {isSuperAdmin && <th>Company</th>}
                 <th>Username</th>
                 <th>Email</th>
                 <th>Role</th>
@@ -435,6 +495,7 @@ export default function EmployeesPage() {
                         <span className={styles.mustChangeTag}>Reset pending</span>
                       )}
                     </td>
+                    {isSuperAdmin && <td>{emp.company_name}</td>}
                     <td>{emp.username}</td>
                     <td>{emp.email}</td>
                     <td>{emp.role}</td>

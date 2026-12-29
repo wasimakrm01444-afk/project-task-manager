@@ -18,6 +18,7 @@ router = APIRouter(
 
 @router.get("", response_model=list[TaskResponse])
 def list_tasks(
+    company_id: int | None = None,
     project_id: int | None = None,
     status_filter: TaskStatus | None = Query(default=None, alias="status"),
     assigned_to: int | None = None,
@@ -25,9 +26,12 @@ def list_tasks(
     search: str | None = None,
     sort_by: TaskSortBy = "created_at",
     sort_order: SortOrder | None = None,
+    current_user: Employee = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[TaskResponse]:
     return TaskService(db).list_tasks(
+        current_user=current_user,
+        company_id=company_id,
         project_id=project_id,
         status=status_filter,
         assigned_to=assigned_to,
@@ -42,18 +46,22 @@ def list_tasks(
     "",
     response_model=TaskResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_admin)],
 )
 def create_task(
     payload: TaskCreate,
+    current_admin: Employee = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> TaskResponse:
-    return TaskService(db).create_task(payload)
+    return TaskService(db).create_task(payload, current_admin)
 
 
 @router.get("/{task_id}", response_model=TaskResponse)
-def get_task(task_id: int, db: Session = Depends(get_db)) -> TaskResponse:
-    return TaskService(db).get_task(task_id)
+def get_task(
+    task_id: int,
+    current_user: Employee = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TaskResponse:
+    return TaskService(db).get_task(task_id, current_user)
 
 
 @router.patch("/{task_id}", response_model=TaskResponse)
@@ -66,16 +74,20 @@ def update_task(
     return TaskService(db).update_task(task_id, payload, current_user=current_user)
 
 
-@router.delete(
-    "/{task_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_admin)],
-)
-def delete_task(task_id: int, db: Session = Depends(get_db)) -> Response:
-    TaskService(db).delete_task(task_id)
+@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_task(
+    task_id: int,
+    current_admin: Employee = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    TaskService(db).delete_task(task_id, current_admin)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{task_id}/remind", dependencies=[Depends(require_admin)])
-def send_task_reminder(task_id: int, db: Session = Depends(get_db)) -> dict[str, str]:
-    return TaskService(db).send_overdue_reminder(task_id)
+@router.post("/{task_id}/remind")
+def send_task_reminder(
+    task_id: int,
+    current_admin: Employee = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    return TaskService(db).send_overdue_reminder(task_id, current_admin)

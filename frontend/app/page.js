@@ -16,23 +16,33 @@ function priorityTone(priority) {
   return "neutral";
 }
 
-function AdminDashboard() {
+function AdminDashboard({ isSuperAdmin }) {
   const [summary, setSummary] = useState(null);
+  const [companies, setCompanies] = useState([]);
+  const [filterCompanyId, setFilterCompanyId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    apiRequest("/companies")
+      .then((list) => setCompanies(list))
+      .catch(() => setCompanies([]));
+  }, [isSuperAdmin]);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const data = await apiRequest("/dashboard");
+      const query = isSuperAdmin && filterCompanyId ? `?company_id=${filterCompanyId}` : "";
+      const data = await apiRequest(`/dashboard${query}`);
       setSummary(data);
     } catch (err) {
       setError(err.message || "Could not load dashboard summary.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isSuperAdmin, filterCompanyId]);
 
   useEffect(() => {
     loadDashboard();
@@ -85,6 +95,21 @@ function AdminDashboard() {
           <p className="pageSubtitle">Team summary of projects, tasks, and workload.</p>
         </div>
         <div className={styles.quickLinks}>
+          {isSuperAdmin && (
+            <select
+              aria-label="Filter dashboard by company"
+              className="select"
+              value={filterCompanyId}
+              onChange={(e) => setFilterCompanyId(e.target.value)}
+            >
+              <option value="">All companies</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
           <Link href="/projects" className="btn btnPrimary">
             Projects
           </Link>
@@ -370,7 +395,7 @@ function EmployeeDashboard() {
 export default function DashboardPage() {
   const currentUser = useCurrentUser();
   if (currentUser?.is_admin) {
-    return <AdminDashboard />;
+    return <AdminDashboard isSuperAdmin={Boolean(currentUser?.is_super_admin)} />;
   }
   return <EmployeeDashboard />;
 }

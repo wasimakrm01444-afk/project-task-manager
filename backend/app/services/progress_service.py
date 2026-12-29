@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.dates import calculate_is_overdue
+from app.core.permissions import resolve_company_scope
+from app.models.employee import Employee
 from app.models.enums import TaskStatus
 from app.repositories.progress_repository import ProgressRepository
 from app.schemas.dashboard import StatusCounts
@@ -29,12 +31,21 @@ class ProgressService:
     def __init__(self, db: Session) -> None:
         self.repo = ProgressRepository(db)
 
-    def get_progress(self) -> ProgressResponse:
+    def get_progress(
+        self,
+        current_user: Employee | None = None,
+        company_id: int | None = None,
+    ) -> ProgressResponse:
+        scoped_company_id = (
+            resolve_company_scope(current_user, company_id)
+            if current_user is not None
+            else company_id
+        )
         tz = ZoneInfo(get_settings().timezone)
         today = datetime.now(tz).date()
 
-        employees = self.repo.list_employees()
-        tasks = self.repo.list_tasks_for_progress()
+        employees = self.repo.list_employees(company_id=scoped_company_id)
+        tasks = self.repo.list_tasks_for_progress(company_id=scoped_company_id)
 
         # Build the last 8 Monday-Sunday weeks (oldest to newest) in Asia/Kolkata.
         current_week_start = today - timedelta(days=today.weekday())

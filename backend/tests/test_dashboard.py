@@ -38,9 +38,10 @@ def test_dashboard_counts_overdue_and_zero_task_employee(
     today = get_today_ist()
     pw_hash = hash_password("Password123")
 
-    p1 = Project(name="Active Project", description="Has tasks")
-    p2 = Project(name="Empty Project", description="No tasks")
+    p1 = Project(company_id=test_user.company_id, name="Active Project", description="Has tasks")
+    p2 = Project(company_id=test_user.company_id, name="Empty Project", description="No tasks")
     e1 = Employee(
+        company_id=test_user.company_id,
         name="Aarav",
         username="aarav",
         email="aarav@example.com",
@@ -48,6 +49,7 @@ def test_dashboard_counts_overdue_and_zero_task_employee(
         password_hash=pw_hash,
     )
     e2 = Employee(
+        company_id=test_user.company_id,
         name="Priya",
         username="priya",
         email="priya@example.com",

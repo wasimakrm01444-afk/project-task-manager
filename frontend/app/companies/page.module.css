@@ -1,0 +1,32 @@
+.formCard {
+  margin-bottom: 24px;
+  border-left: 4px solid #2563eb;
+}
+
+.formRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.companyName {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.dateCol {
+  width: 140px;
+  white-space: nowrap;
+  color: #475569;
+}
+
+.actionCol {
+  width: 170px;
+  white-space: nowrap;
+}
+
+.btnGroup {
+  display: flex;
+  gap: 6px;
+}

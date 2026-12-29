@@ -50,3 +50,10 @@ def require_admin(current_user: Employee = Depends(get_current_user)) -> Employe
     if not current_user.is_admin:
         raise ForbiddenError("Admin access required.")
     return current_user
+
+
+def require_super_admin(current_user: Employee = Depends(get_current_user)) -> Employee:
+    """Require the signed-in user to be a Super Admin (otherwise return 403)."""
+    if not current_user.is_super_admin:
+        raise ForbiddenError("Super Admin access required.")
+    return current_user

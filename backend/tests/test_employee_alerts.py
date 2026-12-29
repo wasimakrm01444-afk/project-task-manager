@@ -12,7 +12,11 @@ from tests.test_reminders import FakeSMTP
 
 def _seed_alert_tasks(db_session: Session, emp: Employee) -> tuple[Project, Task, Task]:
     today = get_today_ist()
-    project = Project(name="Alert Project", description="Tasks for alert testing")
+    project = Project(
+        company_id=emp.company_id,
+        name="Alert Project",
+        description="Tasks for alert testing",
+    )
     db_session.add(project)
     db_session.flush()
 

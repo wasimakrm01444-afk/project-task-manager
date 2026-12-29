@@ -119,8 +119,9 @@ def test_progress_weekly_monthly_ist_and_per_employee(
         tzinfo=ist,
     ) - timedelta(days=3)
 
-    project = Project(name="Progress Demo", description="Demo")
+    project = Project(company_id=test_user.company_id, name="Progress Demo", description="Demo")
     zero_emp = Employee(
+        company_id=test_user.company_id,
         name="Zero Worker",
         username="zeroworker",
         email="zero@example.com",
