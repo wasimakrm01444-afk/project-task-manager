@@ -10,3 +10,5 @@
 2. Keep commits small and use descriptive messages.
 3. Open a Pull Request into `develop` with summary, implementation details, and test evidence.
 4. Never commit `.env`, passwords, API keys, or tokens.
+
+Line added directly on develop
