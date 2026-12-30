@@ -15,6 +15,20 @@ import {
 } from "../../../../lib/status";
 import styles from "./page.module.css";
 
+function formatDateTimeIst(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function columnHeaderClass(status) {
   if (status === "Todo") return styles.colTodo;
   if (status === "In Progress") return styles.colInProgress;
@@ -94,6 +108,7 @@ export default function ProjectBoardPage() {
   const [loadingTasks, setLoadingTasks] = useState(false);
   const [tasksError, setTasksError] = useState("");
   const [moveError, setMoveError] = useState("");
+  const [restoring, setRestoring] = useState(false);
 
   // Filters
   const [assigneeFilter, setAssigneeFilter] = useState("");
@@ -106,9 +121,11 @@ export default function ProjectBoardPage() {
   const draggedTaskIdRef = useRef(null);
   const inFlightCountRef = useRef(0);
 
+  const isArchived = Boolean(project?.is_archived);
+
   const canMoveTask = useCallback(
-    (task) => isAdmin || (currentUser != null && task.assigned_to === currentUser.id),
-    [isAdmin, currentUser]
+    (task) => !isArchived && (isAdmin || (currentUser != null && task.assigned_to === currentUser.id)),
+    [isArchived, isAdmin, currentUser]
   );
 
   const employeeMap = useMemo(() => {
@@ -366,6 +383,19 @@ export default function ProjectBoardPage() {
     await commitMove(task, nextStatus, { status: nextStatus });
   }
 
+  async function handleRestoreProject() {
+    setMoveError("");
+    setRestoring(true);
+    try {
+      const updated = await apiRequest(`/projects/${projectId}/restore`, { method: "POST" });
+      setProject(updated);
+    } catch (err) {
+      setMoveError(err.message || "Could not restore project.");
+    } finally {
+      setRestoring(false);
+    }
+  }
+
   function clearFilters() {
     setAssigneeFilter("");
     setPriorityFilter("");
@@ -429,7 +459,27 @@ export default function ProjectBoardPage() {
         </div>
       </div>
 
-      {!isAdmin && (
+      {isArchived && (
+        <div className={styles.archivedBanner} role="status">
+          <span>
+            <strong>Archived</strong> on {formatDateTimeIst(project.archived_at)}
+            {project.archived_by_name ? ` by ${project.archived_by_name}` : ""}. Board is read-only
+            until restored.
+          </span>
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn btnSmall btnPrimary"
+              disabled={restoring}
+              onClick={handleRestoreProject}
+            >
+              {restoring ? "Restoring..." : "Restore project"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {!isAdmin && !isArchived && (
         <p className={styles.permissionNote}>
           You can move or change the status of tasks assigned to you. Other cards are read-only.
         </p>

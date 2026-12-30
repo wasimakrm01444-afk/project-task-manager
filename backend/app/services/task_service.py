@@ -3,7 +3,12 @@ from datetime import date, datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.core.dates import calculate_is_overdue, get_today_ist
-from app.core.exceptions import BusinessValidationError, ForbiddenError, NotFoundError
+from app.core.exceptions import (
+    BusinessValidationError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+)
 from app.core.mailer import send_task_reminder_email
 from app.core.permissions import (
     can_access_project,
@@ -45,6 +50,12 @@ class TaskService:
             created_at=task.created_at,
             updated_at=task.updated_at,
         )
+
+    def _ensure_project_not_archived(self, project: Project) -> None:
+        if project.archived_at is not None:
+            raise ConflictError(
+                "This project is archived and read-only. Restore the project to make changes."
+            )
 
     def _get_scoped_project(self, project_id: int, current_user: Employee | None) -> Project:
         project = self.project_repo.get_by_id(project_id)
@@ -106,6 +117,7 @@ class TaskService:
         search: str | None = None,
         sort_by: TaskSortBy = "created_at",
         sort_order: SortOrder | None = None,
+        include_archived: bool = False,
     ) -> list[TaskResponse]:
         self._validate_assignee_filter(assigned_to, unassigned)
         scoped_company_id = (
@@ -124,6 +136,7 @@ class TaskService:
             search=search,
             sort_by=sort_by,
             sort_order=sort_order,
+            include_archived=include_archived,
         )
         return [self._to_response(task, today=today) for task in tasks]
 
@@ -152,6 +165,7 @@ class TaskService:
             search=search,
             sort_by=sort_by,
             sort_order=sort_order,
+            include_archived=True,
         )
 
     def get_task(self, task_id: int, current_user: Employee | None = None) -> TaskResponse:
@@ -164,6 +178,7 @@ class TaskService:
         current_user: Employee | None = None,
     ) -> TaskResponse:
         project = self._get_scoped_project(data.project_id, current_user)
+        self._ensure_project_not_archived(project)
         assignee: Employee | None = None
         if data.assigned_to is not None:
             assignee = self._ensure_assignable_employee(data.assigned_to, project)
@@ -209,6 +224,7 @@ class TaskService:
     ) -> TaskResponse:
         task = self._get_task_or_404(task_id, current_user)
         project = self._get_scoped_project(task.project_id, current_user)
+        self._ensure_project_not_archived(project)
         changes = data.model_dump(exclude_unset=True)
         today = get_today_ist()
 
@@ -304,6 +320,7 @@ class TaskService:
         """
         task = self._get_task_or_404(task_id, current_user)
         project = self._get_scoped_project(task.project_id, current_user)
+        self._ensure_project_not_archived(project)
 
         # Serialize board moves inside this project to prevent race conditions.
         self.project_repo.lock_for_update(project.id)
@@ -387,6 +404,8 @@ class TaskService:
 
     def delete_task(self, task_id: int, current_user: Employee | None = None) -> None:
         task = self._get_task_or_404(task_id, current_user)
+        project = self._get_scoped_project(task.project_id, current_user)
+        self._ensure_project_not_archived(project)
         project_id = task.project_id
         task_status = task.status
         self.project_repo.lock_for_update(project_id)
@@ -402,6 +421,8 @@ class TaskService:
         current_user: Employee | None = None,
     ) -> dict[str, str]:
         task = self._get_task_or_404(task_id, current_user)
+        project = self._get_scoped_project(task.project_id, current_user)
+        self._ensure_project_not_archived(project)
         today = get_today_ist()
 
         if not calculate_is_overdue(task.due_date, task.status, today=today):

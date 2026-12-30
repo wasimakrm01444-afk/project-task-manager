@@ -51,6 +51,22 @@
   font-size: 13px;
 }
 
+.archivedBanner {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid #d97706;
+  border-radius: 6px;
+  color: #92400e;
+  font-size: 13px;
+}
+
 .filterBar {
   margin-bottom: 16px;
   padding: 14px 16px;

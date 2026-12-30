@@ -25,13 +25,45 @@
 }
 
 .actionCol {
-  width: 140px;
+  width: 210px;
   white-space: nowrap;
 }
 
 .actionBtns {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+
+.viewTabs {
+  display: inline-flex;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.viewTab {
+  padding: 6px 15px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.viewTab + .viewTab {
+  border-left: 1px solid #94a3b8;
+}
+
+.viewTab:hover:not(.viewTabActive) {
+  background: #f1f5f9;
+}
+
+.viewTabActive {
+  background: #14213d;
+  color: #ffffff;
 }
 
 @media (max-width: 720px) {

@@ -89,6 +89,7 @@ class EmployeeRepository(BaseRepository[Employee]):
             select(Task.assigned_to, Task.due_date)
             .join(Project, Project.id == Task.project_id)
             .where(
+                Project.archived_at.is_(None),
                 Task.assigned_to.is_not(None),
                 Task.due_date.is_not(None),
                 Task.status != TaskStatus.COMPLETED,
@@ -117,6 +118,7 @@ class EmployeeRepository(BaseRepository[Employee]):
             select(Task.title, Project.name, Task.due_date)
             .join(Project, Project.id == Task.project_id)
             .where(
+                Project.archived_at.is_(None),
                 Task.assigned_to == employee_id,
                 Task.due_date.is_not(None),
                 Task.status != TaskStatus.COMPLETED,

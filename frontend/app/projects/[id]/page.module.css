@@ -177,3 +177,14 @@
   font-size: 13px;
   font-weight: 500;
 }
+
+.archivedBanner {
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid #d97706;
+  border-radius: 6px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 13px;
+}

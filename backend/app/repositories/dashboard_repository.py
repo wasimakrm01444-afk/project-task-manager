@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models.employee import Employee
@@ -16,13 +16,17 @@ class DashboardRepository:
         self.db = db
 
     def count_projects(self, company_id: int | None = None) -> int:
-        stmt = select(func.count(Project.id))
+        stmt = select(func.count(Project.id)).where(Project.archived_at.is_(None))
         if company_id is not None:
             stmt = stmt.where(Project.company_id == company_id)
         return int(self.db.scalar(stmt) or 0)
 
     def count_tasks(self, company_id: int | None = None) -> int:
-        stmt = select(func.count(Task.id)).join(Project, Project.id == Task.project_id)
+        stmt = (
+            select(func.count(Task.id))
+            .join(Project, Project.id == Task.project_id)
+            .where(Project.archived_at.is_(None))
+        )
         if company_id is not None:
             stmt = stmt.where(Project.company_id == company_id)
         return int(self.db.scalar(stmt) or 0)
@@ -31,6 +35,7 @@ class DashboardRepository:
         stmt = (
             select(Task.status, func.count(Task.id))
             .join(Project, Project.id == Task.project_id)
+            .where(Project.archived_at.is_(None))
             .group_by(Task.status)
         )
         if company_id is not None:
@@ -43,6 +48,7 @@ class DashboardRepository:
             select(func.count(Task.id))
             .join(Project, Project.id == Task.project_id)
             .where(
+                Project.archived_at.is_(None),
                 Task.due_date.is_not(None),
                 Task.due_date < today,
                 Task.status != TaskStatus.COMPLETED,
@@ -53,9 +59,11 @@ class DashboardRepository:
         return int(self.db.scalar(stmt) or 0)
 
     def count_tasks_per_employee(self, company_id: int | None = None) -> list[tuple[int, str, int]]:
+        active_task_id = case((Project.archived_at.is_(None), Task.id), else_=None)
         stmt = (
-            select(Employee.id, Employee.name, func.count(Task.id))
+            select(Employee.id, Employee.name, func.count(active_task_id))
             .outerjoin(Task, Task.assigned_to == Employee.id)
+            .outerjoin(Project, Project.id == Task.project_id)
             .where(Employee.is_admin.is_(False))
             .group_by(Employee.id, Employee.name)
             .order_by(Employee.id.asc())
@@ -68,7 +76,7 @@ class DashboardRepository:
         stmt = (
             select(func.count(Task.id))
             .join(Project, Project.id == Task.project_id)
-            .where(Task.assigned_to.is_(None))
+            .where(Project.archived_at.is_(None), Task.assigned_to.is_(None))
         )
         if company_id is not None:
             stmt = stmt.where(Project.company_id == company_id)
@@ -78,7 +86,7 @@ class DashboardRepository:
         stmt = (
             select(Task, Project.name)
             .join(Project, Project.id == Task.project_id)
-            .where(Task.assigned_to == employee_id)
+            .where(Project.archived_at.is_(None), Task.assigned_to == employee_id)
             .order_by(Task.id.asc())
         )
         return [(task, project_name) for task, project_name in self.db.execute(stmt).all()]

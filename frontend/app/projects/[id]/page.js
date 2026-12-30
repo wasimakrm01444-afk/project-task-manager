@@ -15,6 +15,20 @@ import {
 } from "../../../lib/status";
 import styles from "./page.module.css";
 
+function formatDateTimeIst(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export default function ProjectDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -33,6 +47,7 @@ export default function ProjectDetailPage() {
   const [actionError, setActionError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
   const [remindingTaskId, setRemindingTaskId] = useState(null);
+  const [togglingArchive, setTogglingArchive] = useState(false);
 
   // Filters, search, and sort
   const [search, setSearch] = useState("");
@@ -172,6 +187,47 @@ export default function ProjectDetailPage() {
     }
   }
 
+  async function handleArchiveProject() {
+    const confirmed = window.confirm(
+      `Archive "${project.name}"? Its tasks will become read-only and be hidden from dashboards, progress, and alerts until restored. No data is deleted.`
+    );
+    if (!confirmed) return;
+
+    setActionError("");
+    setActionSuccess("");
+    setTogglingArchive(true);
+    try {
+      const updated = await apiRequest(`/projects/${projectId}/archive`, {
+        method: "POST",
+      });
+      setProject(updated);
+      setEditingProject(false);
+      setShowTaskForm(false);
+      setActionSuccess("Project archived.");
+    } catch (err) {
+      setActionError(err.message || "Could not archive project.");
+    } finally {
+      setTogglingArchive(false);
+    }
+  }
+
+  async function handleRestoreProject() {
+    setActionError("");
+    setActionSuccess("");
+    setTogglingArchive(true);
+    try {
+      const updated = await apiRequest(`/projects/${projectId}/restore`, {
+        method: "POST",
+      });
+      setProject(updated);
+      setActionSuccess("Project restored.");
+    } catch (err) {
+      setActionError(err.message || "Could not restore project.");
+    } finally {
+      setTogglingArchive(false);
+    }
+  }
+
   async function handleDeleteProject() {
     const confirmed = window.confirm(
       `Delete project "${project.name}" and all of its tasks? This cannot be undone.`
@@ -284,6 +340,7 @@ export default function ProjectDetailPage() {
   }
 
   const hasActiveFilters = Boolean(search.trim() || statusFilter || assigneeFilter);
+  const isArchived = Boolean(project?.is_archived);
 
   if (loadingPage) {
     return (
@@ -370,17 +427,49 @@ export default function ProjectDetailPage() {
             </div>
             {isAdmin && (
               <div className={styles.headerActions}>
-                <button type="button" className="btn" onClick={() => setEditingProject(true)}>
-                  Edit project
-                </button>
-                <button type="button" className="btn btnDanger" onClick={handleDeleteProject}>
-                  Delete project
-                </button>
+                {isArchived ? (
+                  <button
+                    type="button"
+                    className="btn btnPrimary"
+                    disabled={togglingArchive}
+                    onClick={handleRestoreProject}
+                  >
+                    {togglingArchive ? "Restoring..." : "Restore project"}
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className="btn" onClick={() => setEditingProject(true)}>
+                      Edit project
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={togglingArchive}
+                      onClick={handleArchiveProject}
+                    >
+                      {togglingArchive ? "Archiving..." : "Archive project"}
+                    </button>
+                    <button type="button" className="btn btnDanger" onClick={handleDeleteProject}>
+                      Delete project
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
         )}
       </div>
+
+      {isArchived && (
+        <div className={styles.archivedBanner} role="status">
+          <span>
+            <strong>Archived</strong> on {formatDateTimeIst(project.archived_at)}
+            {project.archived_by_name ? ` by ${project.archived_by_name}` : ""}. Existing tasks are
+            read-only and excluded from dashboards, progress, alerts, and employee task lists until
+            restored.
+          </span>
+        </div>
+      )}
 
       {actionSuccess && (
         <p className={styles.formSuccess} role="status">
@@ -405,14 +494,14 @@ export default function ProjectDetailPage() {
             </Link>
           </div>
         </div>
-        {isAdmin && !showTaskForm && (
+        {isAdmin && !isArchived && !showTaskForm && (
           <button type="button" className="btn btnPrimary" onClick={openNewTaskForm}>
             Add task
           </button>
         )}
       </div>
 
-      {isAdmin && showTaskForm && (
+      {isAdmin && !isArchived && showTaskForm && (
         <div className={`card ${styles.taskFormCard}`}>
           <h3 className="sectionTitle">{editingTaskId === null ? "New Task" : "Edit Task"}</h3>
           <form onSubmit={handleSaveTask} noValidate>
@@ -620,13 +709,14 @@ export default function ProjectDetailPage() {
                 <th>Priority</th>
                 <th>Assignee</th>
                 <th>Due Date</th>
-                {isAdmin && <th className={styles.actionsCol}>Actions</th>}
+                {isAdmin && !isArchived && <th className={styles.actionsCol}>Actions</th>}
               </tr>
             </thead>
             <tbody>
               {tasks.map((task) => {
                 const assignee = employees.find((emp) => emp.id === task.assigned_to);
-                const canChangeStatus = isAdmin || task.assigned_to === currentUser?.id;
+                const canChangeStatus =
+                  !isArchived && (isAdmin || task.assigned_to === currentUser?.id);
                 return (
                 <tr key={task.id}>
                   <td>
@@ -659,7 +749,7 @@ export default function ProjectDetailPage() {
                     <Badge label={task.priority} tone={priorityTone(task.priority)} />
                   </td>
                   <td>
-                    {isAdmin ? (
+                    {isAdmin && !isArchived ? (
                       <select
                         aria-label={`Assignee for ${task.title}`}
                         className={`select ${styles.inlineSelect}`}
@@ -689,7 +779,7 @@ export default function ProjectDetailPage() {
                       </div>
                     )}
                   </td>
-                  {isAdmin && (
+                  {isAdmin && !isArchived && (
                     <td className={styles.actionsCol}>
                       <div className={styles.rowActions}>
                         {task.is_overdue && task.assigned_to !== null && (

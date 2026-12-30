@@ -12,7 +12,7 @@ class ProjectRepository(BaseRepository[Project]):
     def get_by_id(self, entity_id: int) -> Project | None:
         stmt = (
             select(Project)
-            .options(joinedload(Project.company))
+            .options(joinedload(Project.company), joinedload(Project.archiver))
             .where(Project.id == entity_id)
         )
         return self.db.scalar(stmt)
@@ -22,8 +22,21 @@ class ProjectRepository(BaseRepository[Project]):
         stmt = select(Project.id).where(Project.id == project_id).with_for_update()
         self.db.scalar(stmt)
 
-    def list_all(self, company_id: int | None = None) -> list[Project]:
-        stmt = select(Project).options(joinedload(Project.company)).order_by(Project.id.asc())
+    def list_all(
+        self,
+        company_id: int | None = None,
+        *,
+        archived: bool = False,
+    ) -> list[Project]:
+        stmt = (
+            select(Project)
+            .options(joinedload(Project.company), joinedload(Project.archiver))
+            .order_by(Project.id.asc())
+        )
+        if archived:
+            stmt = stmt.where(Project.archived_at.is_not(None))
+        else:
+            stmt = stmt.where(Project.archived_at.is_(None))
         if company_id is not None:
             stmt = stmt.where(Project.company_id == company_id)
         return list(self.db.scalars(stmt).all())

@@ -52,5 +52,9 @@ class ProjectResponse(BaseModel):
     company_name: str = ""
     name: str
     description: str
+    archived_at: datetime | None = None
+    archived_by: int | None = None
+    archived_by_name: str | None = None
+    is_archived: bool = False
     created_at: datetime
     updated_at: datetime

@@ -22,7 +22,11 @@ class ProgressRepository:
         return [(emp_id, name) for emp_id, name in rows]
 
     def list_tasks_for_progress(self, company_id: int | None = None) -> list[Task]:
-        stmt = select(Task).join(Project, Project.id == Task.project_id)
+        stmt = (
+            select(Task)
+            .join(Project, Project.id == Task.project_id)
+            .where(Project.archived_at.is_(None))
+        )
         if company_id is not None:
             stmt = stmt.where(Project.company_id == company_id)
         return list(self.db.scalars(stmt).all())

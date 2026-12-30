@@ -114,8 +114,11 @@ erDiagram
 
     projects {
         int id PK
+        int company_id FK "NOT NULL, INDEX, ON DELETE RESTRICT"
         varchar(150) name "NOT NULL"
         text description "NOT NULL"
+        timestamptz archived_at "NULL, INDEX"
+        int archived_by FK "NULL, INDEX, ON DELETE SET NULL"
         timestamptz created_at "NOT NULL"
         timestamptz updated_at "NOT NULL"
     }
@@ -246,12 +249,20 @@ All notification endpoints scope strictly to the signed-in user (`get_current_us
 ### Projects
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/projects` | List all projects. |
-| `GET` | `/api/projects/{project_id}` | Get project details (`404` if missing). |
+| `GET` | `/api/projects` | List active projects (`?archived=true` lists archived projects). |
+| `GET` | `/api/projects/{project_id}` | Get project details including `is_archived`, `archived_at`, `archived_by`, `archived_by_name` (`404` if missing or other company). |
 | `POST` | `/api/projects` | **Admin only (`403` for employees).** Create project (`201`, `422` blank). |
-| `PATCH` | `/api/projects/{project_id}` | **Admin only (`403` for employees).** Partially update project (`200`, `404`, `422`). |
-| `DELETE` | `/api/projects/{project_id}` | **Admin only (`403` for employees).** Delete project and cascade delete its tasks (`204`, `404`). |
-| `GET` | `/api/projects/{project_id}/tasks` | List tasks for a project (`404` if missing; `[]` if no tasks). Supports filter/search/sort params below. |
+| `PATCH` | `/api/projects/{project_id}` | **Admin only (`403` for employees).** Partially update project (`200`, `404`, `409` if archived, `422`). |
+| `POST` | `/api/projects/{project_id}/archive` | **Admin only (`403` for employees).** Archive a project in own company (Super Admin: any), recording `archived_at` and `archived_by`. Never deletes data (`404` missing/other company, `409` already archived). |
+| `POST` | `/api/projects/{project_id}/restore` | **Admin only (`403` for employees).** Restore an archived project in own company (Super Admin: any), clearing `archived_at` and `archived_by` (`404` missing/other company, `409` not archived). |
+| `DELETE` | `/api/projects/{project_id}` | **Admin only (`403` for employees).** Delete an active project (`204`, `404`, `409` if archived). |
+| `GET` | `/api/projects/{project_id}/tasks` | List tasks for a project, including read-only tasks when viewing an archived project (`404` if missing; `[]` if no tasks). Supports filter/search/sort params below. |
+
+### Project Archive Rules
+- Archived projects are hidden from the active Projects list (`GET /api/projects`) and shown under **Archived** (`GET /api/projects?archived=true`) with `archived_at` and `archived_by_name`.
+- No new tasks can be created in an archived project, and existing tasks (plus the project itself) are strictly read-only: creating, editing, moving, deleting, or sending reminders returns **`409 Conflict`**.
+- Tasks in archived projects are excluded from admin/employee dashboards, Progress reports, employee overdue/due-soon alerts, and global `GET /api/tasks` lists until restored.
+- Restoring clears `archived_at`/`archived_by` and makes all tasks active and visible again. No data is deleted when archiving.
 
 ### Tasks
 | Method | Path | Description |

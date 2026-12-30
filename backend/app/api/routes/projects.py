@@ -21,10 +21,15 @@ router = APIRouter(
 @router.get("", response_model=list[ProjectResponse])
 def list_projects(
     company_id: int | None = None,
+    archived: bool = False,
     current_user: Employee = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[ProjectResponse]:
-    return ProjectService(db).list_projects(current_user, company_id=company_id)
+    return ProjectService(db).list_projects(
+        current_user,
+        company_id=company_id,
+        archived=archived,
+    )
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)
@@ -57,6 +62,24 @@ def update_project(
     db: Session = Depends(get_db),
 ) -> ProjectResponse:
     return ProjectService(db).update_project(project_id, payload, current_admin)
+
+
+@router.post("/{project_id}/archive", response_model=ProjectResponse)
+def archive_project(
+    project_id: int,
+    current_admin: Employee = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> ProjectResponse:
+    return ProjectService(db).archive_project(project_id, current_admin)
+
+
+@router.post("/{project_id}/restore", response_model=ProjectResponse)
+def restore_project(
+    project_id: int,
+    current_admin: Employee = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> ProjectResponse:
+    return ProjectService(db).restore_project(project_id, current_admin)
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)

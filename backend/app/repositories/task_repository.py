@@ -54,8 +54,12 @@ class TaskRepository(BaseRepository[Task]):
         search: str | None = None,
         sort_by: TaskSortBy = "created_at",
         sort_order: SortOrder | None = None,
+        include_archived: bool = False,
     ) -> list[Task]:
         stmt = select(Task).join(Project, Project.id == Task.project_id)
+
+        if not include_archived:
+            stmt = stmt.where(Project.archived_at.is_(None))
 
         if company_id is not None:
             stmt = stmt.where(Project.company_id == company_id)

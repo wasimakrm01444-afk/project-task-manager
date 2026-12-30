@@ -7,6 +7,20 @@ import StateMessage from "../../components/StateMessage";
 import { apiRequest, formatDate } from "../../lib/api";
 import styles from "./page.module.css";
 
+function formatDateTimeIst(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export default function ProjectsPage() {
   const currentUser = useCurrentUser();
   const isAdmin = Boolean(currentUser?.is_admin);
@@ -15,8 +29,11 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [filterCompanyId, setFilterCompanyId] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [busyProjectId, setBusyProjectId] = useState(null);
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -39,15 +56,22 @@ export default function ProjectsPage() {
     setLoading(true);
     setError("");
     try {
-      const query = isSuperAdmin && filterCompanyId ? `?company_id=${filterCompanyId}` : "";
-      const data = await apiRequest(`/projects${query}`);
+      const params = new URLSearchParams();
+      if (isSuperAdmin && filterCompanyId) {
+        params.set("company_id", filterCompanyId);
+      }
+      if (showArchived) {
+        params.set("archived", "true");
+      }
+      const qs = params.toString();
+      const data = await apiRequest(`/projects${qs ? `?${qs}` : ""}`);
       setProjects(data);
     } catch (err) {
       setError(err.message || "Could not load projects.");
     } finally {
       setLoading(false);
     }
-  }, [isSuperAdmin, filterCompanyId]);
+  }, [isSuperAdmin, filterCompanyId, showArchived]);
 
   useEffect(() => {
     loadCompanies();
@@ -90,6 +114,37 @@ export default function ProjectsPage() {
     }
   }
 
+  async function handleArchive(project) {
+    const confirmed = window.confirm(
+      `Archive "${project.name}"? Its tasks will be read-only and hidden from dashboards, progress, and alerts until restored. No data is deleted.`
+    );
+    if (!confirmed) return;
+
+    setActionError("");
+    setBusyProjectId(project.id);
+    try {
+      await apiRequest(`/projects/${project.id}/archive`, { method: "POST" });
+      await loadProjects();
+    } catch (err) {
+      setActionError(err.message || "Could not archive project.");
+    } finally {
+      setBusyProjectId(null);
+    }
+  }
+
+  async function handleRestore(project) {
+    setActionError("");
+    setBusyProjectId(project.id);
+    try {
+      await apiRequest(`/projects/${project.id}/restore`, { method: "POST" });
+      await loadProjects();
+    } catch (err) {
+      setActionError(err.message || "Could not restore project.");
+    } finally {
+      setBusyProjectId(null);
+    }
+  }
+
   return (
     <section>
       <div className="pageHeader">
@@ -97,9 +152,37 @@ export default function ProjectsPage() {
           <h1 className="pageTitle">Projects</h1>
           <p className="pageSubtitle">Create projects and open one to manage its tasks.</p>
         </div>
+        <div className={styles.viewTabs} role="tablist" aria-label="Project status filter">
+          <button
+            type="button"
+            className={`${styles.viewTab} ${!showArchived ? styles.viewTabActive : ""}`}
+            onClick={() => {
+              setActionError("");
+              setShowArchived(false);
+            }}
+          >
+            Active
+          </button>
+          <button
+            type="button"
+            className={`${styles.viewTab} ${showArchived ? styles.viewTabActive : ""}`}
+            onClick={() => {
+              setActionError("");
+              setShowArchived(true);
+            }}
+          >
+            Archived
+          </button>
+        </div>
       </div>
 
-      {isAdmin && (
+      {actionError && (
+        <p className="formError" role="alert">
+          {actionError}
+        </p>
+      )}
+
+      {isAdmin && !showArchived && (
         <div className={`card ${styles.formCard}`}>
           <h2 className="sectionTitle">New Project</h2>
           <form onSubmit={handleCreate} noValidate>
@@ -155,7 +238,9 @@ export default function ProjectsPage() {
       )}
 
       <div className="pageHeader">
-        <h2 className="sectionTitle" style={{ margin: 0 }}>All Projects</h2>
+        <h2 className="sectionTitle" style={{ margin: 0 }}>
+          {showArchived ? "Archived Projects" : "Active Projects"}
+        </h2>
         {isSuperAdmin && (
           <div className="field" style={{ margin: 0, minWidth: "200px" }}>
             <label htmlFor="filter-project-company">Filter by company</label>
@@ -186,8 +271,12 @@ export default function ProjectsPage() {
         />
       ) : projects.length === 0 ? (
         <StateMessage
-          title="No projects yet"
-          message="Use the form above to create your first project."
+          title={showArchived ? "No archived projects" : "No projects yet"}
+          message={
+            showArchived
+              ? "Archived projects will appear here and can be restored by admins."
+              : "Use the form above to create your first project."
+          }
         />
       ) : (
         <div className="tableWrap">
@@ -197,7 +286,14 @@ export default function ProjectsPage() {
                 <th>Project</th>
                 {isSuperAdmin && <th>Company</th>}
                 <th>Description</th>
-                <th className={styles.dateCol}>Updated</th>
+                {showArchived ? (
+                  <>
+                    <th className={styles.dateCol}>Archived At</th>
+                    <th>Archived By</th>
+                  </>
+                ) : (
+                  <th className={styles.dateCol}>Updated</th>
+                )}
                 <th className={styles.actionCol}>Action</th>
               </tr>
             </thead>
@@ -211,7 +307,14 @@ export default function ProjectsPage() {
                   </td>
                   {isSuperAdmin && <td>{project.company_name}</td>}
                   <td className={styles.description}>{project.description}</td>
-                  <td className={styles.dateCol}>{formatDate(project.updated_at)}</td>
+                  {showArchived ? (
+                    <>
+                      <td className={styles.dateCol}>{formatDateTimeIst(project.archived_at)}</td>
+                      <td>{project.archived_by_name || "-"}</td>
+                    </>
+                  ) : (
+                    <td className={styles.dateCol}>{formatDate(project.updated_at)}</td>
+                  )}
                   <td className={styles.actionCol}>
                     <div className={styles.actionBtns}>
                       <Link href={`/projects/${project.id}`} className="btn btnSmall">
@@ -220,6 +323,26 @@ export default function ProjectsPage() {
                       <Link href={`/projects/${project.id}/board`} className="btn btnSmall">
                         Board
                       </Link>
+                      {isAdmin && showArchived && (
+                        <button
+                          type="button"
+                          className="btn btnSmall btnPrimary"
+                          disabled={busyProjectId === project.id}
+                          onClick={() => handleRestore(project)}
+                        >
+                          {busyProjectId === project.id ? "Restoring..." : "Restore"}
+                        </button>
+                      )}
+                      {isAdmin && !showArchived && (
+                        <button
+                          type="button"
+                          className="btn btnSmall"
+                          disabled={busyProjectId === project.id}
+                          onClick={() => handleArchive(project)}
+                        >
+                          {busyProjectId === project.id ? "Archiving..." : "Archive"}
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
