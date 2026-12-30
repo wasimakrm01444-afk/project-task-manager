@@ -294,6 +294,16 @@ export default function Navbar({ user }) {
         </div>
 
         <nav className={styles.nav} aria-label="Main navigation">
+          {!mustChange && (
+            <button
+              type="button"
+              className={styles.searchBtn}
+              onClick={() => window.dispatchEvent(new CustomEvent("search:open"))}
+            >
+              <span>Search...</span>
+              <kbd className={styles.kbd}>Ctrl K</kbd>
+            </button>
+          )}
           <div className={styles.navSectionLabel}>Workspace</div>
           {visibleItems.map((item) => {
             const active = isActive(item.href);

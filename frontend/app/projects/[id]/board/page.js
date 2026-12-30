@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useCurrentUser } from "../../../../components/AuthShell";
 import Badge from "../../../../components/Badge";
 import StateMessage from "../../../../components/StateMessage";
+import TaskSidePanel from "../../../../components/TaskSidePanel";
 import { apiRequest, formatDate } from "../../../../lib/api";
 import {
   PRIORITY_OPTIONS,
@@ -118,8 +119,11 @@ export default function ProjectBoardPage() {
   const [draggedTaskId, setDraggedTaskId] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
   const [movingIds, setMovingIds] = useState(() => new Set());
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [undoInfo, setUndoInfo] = useState(null);
   const draggedTaskIdRef = useRef(null);
   const inFlightCountRef = useRef(0);
+  const undoTimerRef = useRef(null);
 
   const isArchived = Boolean(project?.is_archived);
 
@@ -232,6 +236,15 @@ export default function ProjectBoardPage() {
         if (statusChanged) {
           notifyBellRefresh();
         }
+        if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+        setUndoInfo({
+          taskId: task.id,
+          title: task.title,
+          prevStatus: task.status,
+          prevPosition: task.position,
+          nextStatus: targetStatus,
+        });
+        undoTimerRef.current = window.setTimeout(() => setUndoInfo(null), 8000);
       } catch (err) {
         setTasks(snapshot);
         setMoveError(err.message || "Could not move task. The card has been returned.");
@@ -252,6 +265,24 @@ export default function ProjectBoardPage() {
     },
     [tasks, loadTasks]
   );
+
+  async function handleUndoMove() {
+    if (!undoInfo) return;
+    const info = undoInfo;
+    setUndoInfo(null);
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    setMoveError("");
+    try {
+      await apiRequest(`/tasks/${info.taskId}/move`, {
+        method: "PATCH",
+        body: { status: info.prevStatus, position: info.prevPosition },
+      });
+      notifyBellRefresh();
+      await loadTasks({ showLoading: false });
+    } catch (err) {
+      setMoveError(err.message || "Could not undo move.");
+    }
+  }
 
   function clearDragState() {
     draggedTaskIdRef.current = null;
@@ -630,7 +661,16 @@ export default function ProjectBoardPage() {
                             }`}
                           >
                             <div className={styles.cardTop}>
-                              <span className={styles.cardTitle}>{task.title}</span>
+                              <button
+                                type="button"
+                                className={styles.cardTitleBtn}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedTask(task);
+                                }}
+                              >
+                                {task.title}
+                              </button>
                               {movable ? (
                                 <span
                                   className={styles.dragGrip}
@@ -710,6 +750,38 @@ export default function ProjectBoardPage() {
               );
             })}
           </div>
+        </div>
+      )}
+
+      <TaskSidePanel
+        task={selectedTask}
+        employees={employees}
+        currentUser={currentUser}
+        isAdmin={isAdmin}
+        isArchived={isArchived}
+        onClose={() => setSelectedTask(null)}
+        onTaskUpdated={async (updated) => {
+          setSelectedTask(updated);
+          await loadTasks({ showLoading: false });
+        }}
+      />
+
+      {undoInfo && (
+        <div className={styles.undoToast} role="status">
+          <span>
+            Moved &ldquo;{undoInfo.title}&rdquo; to {formatStatus(undoInfo.nextStatus)}.
+          </span>
+          <button type="button" className="btn btnSmall btnPrimary" onClick={handleUndoMove}>
+            Undo
+          </button>
+          <button
+            type="button"
+            className="btn btnSmall"
+            onClick={() => setUndoInfo(null)}
+            aria-label="Dismiss"
+          >
+            &times;
+          </button>
         </div>
       )}
     </section>

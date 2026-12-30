@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from sqlalchemy import case, func, nulls_last, or_, select
@@ -51,6 +52,8 @@ class TaskRepository(BaseRepository[Task]):
         priority: TaskPriority | None = None,
         assigned_to: int | None = None,
         unassigned: bool = False,
+        overdue: bool = False,
+        today: date | None = None,
         search: str | None = None,
         sort_by: TaskSortBy = "created_at",
         sort_order: SortOrder | None = None,
@@ -77,6 +80,13 @@ class TaskRepository(BaseRepository[Task]):
             stmt = stmt.where(Task.assigned_to.is_(None))
         elif assigned_to is not None:
             stmt = stmt.where(Task.assigned_to == assigned_to)
+
+        if overdue and today is not None:
+            stmt = stmt.where(
+                Task.due_date.is_not(None),
+                Task.due_date < today,
+                Task.status != TaskStatus.COMPLETED,
+            )
 
         if search is not None:
             cleaned = search.strip()

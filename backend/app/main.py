@@ -11,6 +11,7 @@ from app.api.routes import (
     notifications,
     progress,
     projects,
+    search,
     tasks,
 )
 from app.core.exceptions import (
@@ -92,4 +93,5 @@ app.include_router(employees.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
 app.include_router(attachments.router, prefix="/api")
 app.include_router(issues.router, prefix="/api")
+app.include_router(search.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")

@@ -83,6 +83,37 @@
   color: #94a3b8;
 }
 
+.searchBtn {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 7px 10px;
+  border: 1px solid #334155;
+  border-radius: 5px;
+  background: #0f1a2e;
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.searchBtn:hover {
+  background: #1e3152;
+  border-color: #64748b;
+  color: #ffffff;
+}
+
+.kbd {
+  padding: 1px 5px;
+  border: 1px solid #475569;
+  border-radius: 3px;
+  font-size: 10px;
+  font-family: inherit;
+  color: #94a3b8;
+}
+
 .link {
   display: flex;
   align-items: center;

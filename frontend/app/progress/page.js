@@ -29,22 +29,25 @@ function describeSlice(cx, cy, radius, startAngle, endAngle) {
 
 function StatusPieChart({ statusCounts }) {
   const items = [
-    { key: "todo", label: "To Do", count: statusCounts?.todo || 0, color: "#64748b" },
+    { key: "todo", label: "To Do", statusParam: "Todo", count: statusCounts?.todo || 0, color: "#64748b" },
     {
       key: "in_progress",
       label: "In Progress",
+      statusParam: "In Progress",
       count: statusCounts?.in_progress || 0,
       color: "#d97706",
     },
     {
       key: "review",
       label: "Review",
+      statusParam: "Review",
       count: statusCounts?.review || 0,
       color: "#7c3aed",
     },
     {
       key: "completed",
       label: "Completed",
+      statusParam: "Completed",
       count: statusCounts?.completed || 0,
       color: "#16a34a",
     },
@@ -106,7 +109,12 @@ function StatusPieChart({ statusCounts }) {
         {items.map((item) => {
           const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
           return (
-            <div key={item.key} className={styles.pieLegendRow}>
+            <Link
+              key={item.key}
+              href={`/tasks?status=${encodeURIComponent(item.statusParam)}`}
+              className={styles.pieLegendRow}
+              style={{ textDecoration: "none" }}
+            >
               <span className={styles.pieLegendLeft}>
                 <span className={styles.swatch} style={{ backgroundColor: item.color }} />
                 <span>{item.label}</span>
@@ -114,7 +122,7 @@ function StatusPieChart({ statusCounts }) {
               <span className={styles.pieLegendRight}>
                 <strong>{item.count}</strong> ({pct}%)
               </span>
-            </div>
+            </Link>
           );
         })}
       </div>

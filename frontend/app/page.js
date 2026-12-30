@@ -108,6 +108,8 @@ function AdminDashboard({ isSuperAdmin }) {
     );
   }
 
+  const companySuffix = filterCompanyId ? `&company_id=${filterCompanyId}` : "";
+  const companyQuery = filterCompanyId ? `?company_id=${filterCompanyId}` : "";
   const employeeRows = summary?.tasks_per_employee || [];
   const isEmpty =
     summary &&
@@ -121,7 +123,7 @@ function AdminDashboard({ isSuperAdmin }) {
       <div className="pageHeader">
         <div>
           <h1 className="pageTitle">Admin dashboard</h1>
-          <p className="pageSubtitle">Team summary of projects, tasks, and workload.</p>
+          <p className="pageSubtitle">Click any card or employee row to view matching tasks.</p>
         </div>
         <div className={styles.quickLinks}>
           {isSuperAdmin && (
@@ -156,36 +158,39 @@ function AdminDashboard({ isSuperAdmin }) {
         <StateMessage
           title="No data yet"
           message="Add an employee and a project to start tracking tasks."
+          actionLabel="Go to Projects"
+          actionHref="/projects"
         />
       ) : (
         <>
           <div className={styles.grid}>
-            <div className={`${styles.statCard} ${styles.totalCard}`}>
+            <Link href="/projects" className={`${styles.statCard} ${styles.totalCard} ${styles.statLink}`}>
               <span className={styles.statLabel}>Total Projects</span>
               <span className={styles.statValue}>{summary.total_projects}</span>
-            </div>
-            <div className={`${styles.statCard} ${styles.totalCard}`}>
+            </Link>
+            <Link href={`/tasks${companyQuery}`} className={`${styles.statCard} ${styles.totalCard} ${styles.statLink}`}>
               <span className={styles.statLabel}>Total Tasks</span>
               <span className={styles.statValue}>{summary.total_tasks}</span>
-            </div>
-            <div className={`${styles.statCard} ${styles.todoCard}`}>
+            </Link>
+            <Link href={`/tasks?status=Todo${companySuffix}`} className={`${styles.statCard} ${styles.todoCard} ${styles.statLink}`}>
               <span className={styles.statLabel}>To Do</span>
               <span className={styles.statValue}>{summary.status_counts.todo}</span>
-            </div>
-            <div className={`${styles.statCard} ${styles.progressCard}`}>
+            </Link>
+            <Link href={`/tasks?status=${encodeURIComponent("In Progress")}${companySuffix}`} className={`${styles.statCard} ${styles.progressCard} ${styles.statLink}`}>
               <span className={styles.statLabel}>In Progress</span>
               <span className={styles.statValue}>{summary.status_counts.in_progress}</span>
-            </div>
-            <div className={`${styles.statCard} ${styles.reviewCard}`}>
+            </Link>
+            <Link href={`/tasks?status=Review${companySuffix}`} className={`${styles.statCard} ${styles.reviewCard} ${styles.statLink}`}>
               <span className={styles.statLabel}>Review</span>
               <span className={styles.statValue}>{summary.status_counts.review || 0}</span>
-            </div>
-            <div className={`${styles.statCard} ${styles.completedCard}`}>
+            </Link>
+            <Link href={`/tasks?status=Completed${companySuffix}`} className={`${styles.statCard} ${styles.completedCard} ${styles.statLink}`}>
               <span className={styles.statLabel}>Completed</span>
               <span className={styles.statValue}>{summary.status_counts.completed}</span>
-            </div>
-            <div
-              className={`${styles.statCard} ${styles.overdueBorder} ${
+            </Link>
+            <Link
+              href={`/tasks?overdue=true${companySuffix}`}
+              className={`${styles.statCard} ${styles.overdueBorder} ${styles.statLink} ${
                 summary.overdue_tasks > 0 ? styles.overdueCard : ""
               }`}
             >
@@ -197,12 +202,16 @@ function AdminDashboard({ isSuperAdmin }) {
               >
                 {summary.overdue_tasks}
               </span>
-            </div>
+            </Link>
           </div>
 
           <h2 className="sectionTitle">Tasks per Employee</h2>
           {employeeRows.length === 0 ? (
-            <StateMessage message="No employees found." />
+            <StateMessage
+              message="No employees found."
+              actionLabel="Add employees"
+              actionHref="/employees"
+            />
           ) : (
             <div className="tableWrap">
               <table className="table">
@@ -213,18 +222,27 @@ function AdminDashboard({ isSuperAdmin }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {employeeRows.map((row) => (
-                    <tr key={row.employee_id === null ? "unassigned" : row.employee_id}>
-                      <td>
-                        {row.employee_id === null ? (
-                          <span className={styles.unassigned}>{row.name}</span>
-                        ) : (
-                          row.name
-                        )}
-                      </td>
-                      <td className={styles.countCol}>{row.task_count}</td>
-                    </tr>
-                  ))}
+                  {employeeRows.map((row) => {
+                    const href =
+                      row.employee_id === null
+                        ? `/tasks?unassigned=true${companySuffix}`
+                        : `/tasks?assigned_to=${row.employee_id}${companySuffix}`;
+                    return (
+                      <tr key={row.employee_id === null ? "unassigned" : row.employee_id}>
+                        <td>
+                          <Link
+                            href={href}
+                            className={row.employee_id === null ? styles.unassigned : undefined}
+                          >
+                            {row.name}
+                          </Link>
+                        </td>
+                        <td className={styles.countCol}>
+                          <Link href={href}>{row.task_count}</Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -236,6 +254,7 @@ function AdminDashboard({ isSuperAdmin }) {
 }
 
 function EmployeeDashboard() {
+  const currentUser = useCurrentUser();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -245,7 +264,9 @@ function EmployeeDashboard() {
   const [draggedTaskId, setDraggedTaskId] = useState(null);
   const [dropColumn, setDropColumn] = useState(null);
   const [movingIds, setMovingIds] = useState(() => new Set());
+  const [undoInfo, setUndoInfo] = useState(null);
   const draggedTaskIdRef = useRef(null);
+  const undoTimerRef = useRef(null);
 
   const loadMyDashboard = useCallback(async ({ showLoading = true } = {}) => {
     if (showLoading) {
@@ -266,6 +287,9 @@ function EmployeeDashboard() {
 
   useEffect(() => {
     loadMyDashboard({ showLoading: true });
+    return () => {
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    };
   }, [loadMyDashboard]);
 
   const tasks = data?.tasks || [];
@@ -313,6 +337,14 @@ function EmployeeDashboard() {
           body: { status: nextStatus },
         });
         notifyBellRefresh();
+        if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+        setUndoInfo({
+          taskId: task.id,
+          title: task.title,
+          prevStatus: task.status,
+          nextStatus,
+        });
+        undoTimerRef.current = window.setTimeout(() => setUndoInfo(null), 8000);
         await loadMyDashboard({ showLoading: false });
       } catch (err) {
         setData(snapshot);
@@ -327,6 +359,23 @@ function EmployeeDashboard() {
     },
     [data, tasks, movingIds, loadMyDashboard]
   );
+
+  async function handleUndo() {
+    if (!undoInfo) return;
+    const info = undoInfo;
+    setUndoInfo(null);
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    try {
+      await apiRequest(`/tasks/${info.taskId}/move`, {
+        method: "PATCH",
+        body: { status: info.prevStatus },
+      });
+      notifyBellRefresh();
+      await loadMyDashboard({ showLoading: false });
+    } catch (err) {
+      setActionError(err.message || "Could not undo move.");
+    }
+  }
 
   function clearDragState() {
     draggedTaskIdRef.current = null;
@@ -402,6 +451,8 @@ function EmployeeDashboard() {
     );
   }
 
+  const meId = currentUser?.id ? `&assigned_to=${currentUser.id}` : "";
+
   return (
     <section>
       <div className="pageHeader">
@@ -433,28 +484,29 @@ function EmployeeDashboard() {
       </div>
 
       <div className={styles.grid}>
-        <div className={`${styles.statCard} ${styles.totalCard}`}>
+        <Link href={`/tasks?assigned_to=${currentUser?.id || ""}`} className={`${styles.statCard} ${styles.totalCard} ${styles.statLink}`}>
           <span className={styles.statLabel}>My Tasks</span>
           <span className={styles.statValue}>{data.total_tasks}</span>
-        </div>
-        <div className={`${styles.statCard} ${styles.todoCard}`}>
+        </Link>
+        <Link href={`/tasks?status=Todo${meId}`} className={`${styles.statCard} ${styles.todoCard} ${styles.statLink}`}>
           <span className={styles.statLabel}>To Do</span>
           <span className={styles.statValue}>{data.status_counts.todo}</span>
-        </div>
-        <div className={`${styles.statCard} ${styles.progressCard}`}>
+        </Link>
+        <Link href={`/tasks?status=${encodeURIComponent("In Progress")}${meId}`} className={`${styles.statCard} ${styles.progressCard} ${styles.statLink}`}>
           <span className={styles.statLabel}>In Progress</span>
           <span className={styles.statValue}>{data.status_counts.in_progress}</span>
-        </div>
-        <div className={`${styles.statCard} ${styles.reviewCard}`}>
+        </Link>
+        <Link href={`/tasks?status=Review${meId}`} className={`${styles.statCard} ${styles.reviewCard} ${styles.statLink}`}>
           <span className={styles.statLabel}>Review</span>
           <span className={styles.statValue}>{data.status_counts.review || 0}</span>
-        </div>
-        <div className={`${styles.statCard} ${styles.completedCard}`}>
+        </Link>
+        <Link href={`/tasks?status=Completed${meId}`} className={`${styles.statCard} ${styles.completedCard} ${styles.statLink}`}>
           <span className={styles.statLabel}>Completed</span>
           <span className={styles.statValue}>{data.status_counts.completed}</span>
-        </div>
-        <div
-          className={`${styles.statCard} ${styles.overdueBorder} ${
+        </Link>
+        <Link
+          href={`/tasks?overdue=true${meId}`}
+          className={`${styles.statCard} ${styles.overdueBorder} ${styles.statLink} ${
             data.overdue_tasks > 0 ? styles.overdueCard : ""
           }`}
         >
@@ -466,7 +518,7 @@ function EmployeeDashboard() {
           >
             {data.overdue_tasks}
           </span>
-        </div>
+        </Link>
         <div className={`${styles.statCard} ${styles.dueSoonCard}`}>
           <span className={styles.statLabel}>Due in 2 days</span>
           <span
@@ -497,6 +549,8 @@ function EmployeeDashboard() {
         <StateMessage
           title="No tasks assigned"
           message="Tasks assigned to you will appear here."
+          actionLabel="Browse projects"
+          actionHref="/projects"
         />
       ) : viewMode === "board" ? (
         <div className={styles.boardScroll}>
@@ -656,6 +710,25 @@ function EmployeeDashboard() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {undoInfo && (
+        <div className={styles.undoToast} role="status">
+          <span>
+            Moved &ldquo;{undoInfo.title}&rdquo; to {formatStatus(undoInfo.nextStatus)}.
+          </span>
+          <button type="button" className="btn btnSmall btnPrimary" onClick={handleUndo}>
+            Undo
+          </button>
+          <button
+            type="button"
+            className="btn btnSmall"
+            onClick={() => setUndoInfo(null)}
+            aria-label="Dismiss"
+          >
+            &times;
+          </button>
         </div>
       )}
     </section>

@@ -6,14 +6,43 @@
 }
 
 .statCard {
-  background: #ffffff;
-  border: 1px solid #d5dce4;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
   border-left: 3px solid #2563eb;
   border-radius: 6px;
   padding: 15px 18px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  color: var(--text-main);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.statLink {
+  text-decoration: none;
+}
+
+.statLink:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+  text-decoration: none;
+}
+
+.undoToast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 13px;
 }
 
 .totalCard {

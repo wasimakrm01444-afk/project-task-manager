@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { apiRequest } from "../lib/api";
+import CommandSearch from "./CommandSearch";
 import Navbar from "./Navbar";
 import StateMessage from "./StateMessage";
 
@@ -170,6 +171,7 @@ export default function AuthShell({ children }) {
     <AuthContext.Provider value={user}>
       <div className="appShell">
         <Navbar user={user} />
+        <CommandSearch />
         <div className="appContent">
           <main className="pageContainer">{children}</main>
         </div>
