@@ -1,7 +1,9 @@
 # Phase 1 Plan — Multi-Company Scope, My Tasks, Filters, Pagination, Inline & Bulk Edit
 
-> **Status:** Plan only — no code implemented yet. Waiting for approval before starting.
-> **Base branch:** `password-and-phase1` (after Step 1 password change/reset lands; migration head `d4e5f6a7b8c9`).
+> **Status (Updated):** Historical Phase 1 design proposal. Check [README.md](../README.md) and [PLAN.md](PLAN.md) for the live implemented API and schema.
+> - **Implemented:** `companies`, `is_super_admin`, company scoping/isolation, `create_admin.py --company`, `project_members` (including cross-company bench staffing), `GET /api/tasks?company_id=&overdue=true`, `GET /api/dashboard?company_id=`, `GET /api/progress?company_id=`.
+> - **Not implemented / changed:** `GET /api/tasks/my`, `PATCH /api/tasks/bulk`, `role` filter on `/tasks`, `/my-tasks` page, and paginated `{ items, total, page, total_pages }` shape on task list endpoints (task lists return flat arrays; `/` serves My Dashboard + personal Kanban board).
+> - **Original base branch:** `password-and-phase1` (after migration `d4e5f6a7b8c9`).
 
 ---
 
