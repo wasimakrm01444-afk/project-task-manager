@@ -200,7 +200,7 @@ def test_company_a_cannot_read_or_modify_company_b_data(db_session: Session) -> 
         assert [row["employee_id"] for row in dash["tasks_per_employee"]] == [emp_a.id, None]
 
         prog = client_a.get("/api/progress").json()
-        assert prog["status_counts"] == {"todo": 1, "in_progress": 0, "completed": 0}
+        assert prog["status_counts"] == {"todo": 1, "in_progress": 0, "review": 0, "completed": 0}
         assert [row["employee_id"] for row in prog["per_employee"]] == [emp_a.id, None]
     finally:
         client_a.close()

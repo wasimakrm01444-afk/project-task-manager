@@ -16,6 +16,7 @@ class EmployeeProgress(BaseModel):
     name: str
     total: int
     completed: int
+    review: int
     in_progress: int
     todo: int
     overdue: int

@@ -213,9 +213,14 @@ export default function ProjectsPage() {
                   <td className={styles.description}>{project.description}</td>
                   <td className={styles.dateCol}>{formatDate(project.updated_at)}</td>
                   <td className={styles.actionCol}>
-                    <Link href={`/projects/${project.id}`} className="btn btnSmall">
-                      Open
-                    </Link>
+                    <div className={styles.actionBtns}>
+                      <Link href={`/projects/${project.id}`} className="btn btnSmall">
+                        List
+                      </Link>
+                      <Link href={`/projects/${project.id}/board`} className="btn btnSmall">
+                        Board
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}

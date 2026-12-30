@@ -17,6 +17,11 @@ class ProjectRepository(BaseRepository[Project]):
         )
         return self.db.scalar(stmt)
 
+    def lock_for_update(self, project_id: int) -> None:
+        """Acquire a row lock on the project to serialize Kanban column reordering."""
+        stmt = select(Project.id).where(Project.id == project_id).with_for_update()
+        self.db.scalar(stmt)
+
     def list_all(self, company_id: int | None = None) -> list[Project]:
         stmt = select(Project).options(joinedload(Project.company)).order_by(Project.id.asc())
         if company_id is not None:

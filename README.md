@@ -76,6 +76,7 @@ project-task-manager/
 │   │   ├── page.js                  # Admin dashboard / My dashboard (/)
 │   │   ├── projects/page.js         # Projects list & create (/projects)
 │   │   ├── projects/[id]/page.js    # Project detail & task table (/projects/[id])
+│   │   ├── projects/[id]/board/page.js # Per-project Kanban board (/projects/[id]/board)
 │   │   ├── progress/page.js         # Weekly/Monthly progress charts (/progress)
 │   │   ├── employees/page.js        # Employees list & add (/employees)
 │   │   ├── layout.js                # Shared root layout using AuthShell
@@ -125,8 +126,9 @@ erDiagram
         int assigned_to FK "NULL, INDEX, ON DELETE SET NULL"
         varchar(200) title "NOT NULL"
         text description "NOT NULL (defaults to empty string in API)"
-        task_status status "Todo | In Progress | Completed, INDEX"
+        task_status status "Todo | In Progress | Review | Completed, INDEX"
         task_priority priority "Low | Medium | High"
+        int position "NOT NULL DEFAULT 0 (board order per project + status)"
         date due_date "NULL"
         timestamptz completed_at "NULL (set on Completed, cleared if reopened)"
         timestamptz created_at "NOT NULL"
@@ -224,13 +226,13 @@ All notification endpoints scope strictly to the signed-in user (`get_current_us
 ### Dashboard
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/dashboard` | **Admin login required (`403` for employees).** Returns team `total_projects`, `total_tasks`, `status_counts` (`todo`, `in_progress`, `completed`), `overdue_tasks`, and `tasks_per_employee` (excluding admin accounts, including zero-task employees and `Unassigned`). |
+| `GET` | `/api/dashboard` | **Admin login required (`403` for employees).** Returns team `total_projects`, `total_tasks`, `status_counts` (`todo`, `in_progress`, `review`, `completed`), `overdue_tasks`, and `tasks_per_employee` (excluding admin accounts, including zero-task employees and `Unassigned`). |
 | `GET` | `/api/dashboard/me` | Returns only the logged-in employee's task counts (`total_tasks`, `status_counts`, `overdue_tasks`, `due_soon_tasks`) and task list (overdue first). Uses the session user ID only. |
 
 ### Progress
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/progress` | **Admin login required (`403` for employees).** Returns tasks created and completed for the last 8 weeks and last 6 months (`Asia/Kolkata`), `status_counts` (`todo`, `in_progress`, `completed`) for the SVG pie chart, and per-person totals (excluding admin accounts, including zero-task employees and `Unassigned`). |
+| `GET` | `/api/progress` | **Admin login required (`403` for employees).** Returns tasks created and completed for the last 8 weeks and last 6 months (`Asia/Kolkata`), `status_counts` (`todo`, `in_progress`, `review`, `completed`) for the SVG pie chart, and per-person totals including `review` (excluding admin accounts, including zero-task employees and `Unassigned`). |
 
 ### Employees
 | Method | Path | Description |
@@ -258,16 +260,24 @@ All notification endpoints scope strictly to the signed-in user (`get_current_us
 | `POST` | `/api/tasks` | **Admin only (`403` for employees).** Create task (`201`, `404` missing project/employee, `422` blank title, `null` description, invalid enum, past `due_date`, or assigning to an admin). |
 | `GET` | `/api/tasks/{task_id}` | Get one task including calculated `is_overdue` (`404` if missing). |
 | `PATCH` | `/api/tasks/{task_id}` | Partial update. **Admin:** edit details, change status, assign/reassign/unassign (`assigned_to: null`), update due date (assigning to an admin returns `422`). **Employee:** can only change `status` of tasks assigned to them (`403` otherwise). |
+| `PATCH` | `/api/tasks/{task_id}/move` | Atomic Kanban move & reorder (`status`, plus optional `position`, `before_task_id`, or `after_task_id`) in one transaction. Supports filtered reordering without disturbing hidden tasks. Reordering alone sends no notifications and keeps `completed_at`. **Admin:** any task in own company. **Employee:** own assigned tasks only (`403` otherwise; other company returns `404`). |
 | `DELETE` | `/api/tasks/{task_id}` | **Admin only (`403` for employees).** Delete task (`204`, `404`). |
 | `POST` | `/api/tasks/{task_id}/remind` | **Admin only (`403` for employees).** Send an overdue email reminder via Gmail SMTP (`STARTTLS`) to the assignee stored in the database. Returns `404` missing task, `422` not overdue or unassigned, `503` SMTP not configured, `502` mail send failure. |
 
 **Query parameters on `GET /api/tasks` and `GET /api/projects/{project_id}/tasks`** (combinable):
-- `status`: `Todo`, `In Progress`, or `Completed`
+- `status`: `Todo` (displayed as `To Do`), `In Progress`, `Review`, or `Completed`
+- `priority`: `Low`, `Medium`, or `High`
 - `assigned_to`: employee ID (`int`)
 - `unassigned`: `true` for unassigned tasks (cannot be combined with `assigned_to` -> `422`)
 - `search`: case-insensitive keyword search across `title` and `description` (`%`, `_`, `\` escaped)
-- `sort_by`: `created_at` (default), `priority` (`Low=1`, `Medium=2`, `High=3`), or `due_date` (`NULL` last)
-- `sort_order`: `asc` or `desc` (defaults to `asc` for `due_date`, `desc` for `created_at` and `priority`)
+- `sort_by`: `created_at` (default), `priority` (`Low=1`, `Medium=2`, `High=3`), `due_date` (`NULL` last), or `position` (Kanban board order)
+- `sort_order`: `asc` or `desc` (defaults to `asc` for `due_date` and `position`, `desc` for `created_at` and `priority`)
+
+### Kanban Board (`/projects/[id]/board`)
+- Four columns: **To Do** (stored as `"Todo"`), **In Progress**, **Review** (not counted as Completed for overdue/progress rules), and **Completed**.
+- Native browser drag-and-drop between columns and within a column (zero extra libraries), plus a status dropdown on every movable card for phones.
+- Filters by **Assignee** (including Unassigned) and **Priority** while keeping full-column task positions accurate via `before_task_id` / `after_task_id` anchors.
+- Failed moves revert the card immediately and display the error message.
 
 ## Run Locally with Docker Compose
 1. Create `.env` from `.env.example` and replace all placeholder values:

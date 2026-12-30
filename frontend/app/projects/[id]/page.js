@@ -7,16 +7,13 @@ import { useCurrentUser } from "../../../components/AuthShell";
 import Badge from "../../../components/Badge";
 import StateMessage from "../../../components/StateMessage";
 import { apiRequest, formatDate } from "../../../lib/api";
+import {
+  PRIORITY_OPTIONS,
+  STATUS_OPTIONS,
+  formatStatus,
+  priorityTone,
+} from "../../../lib/status";
 import styles from "./page.module.css";
-
-const STATUS_OPTIONS = ["Todo", "In Progress", "Completed"];
-const PRIORITY_OPTIONS = ["Low", "Medium", "High"];
-
-function priorityTone(priority) {
-  if (priority === "High") return "red";
-  if (priority === "Medium") return "blue";
-  return "neutral";
-}
 
 export default function ProjectDetailPage() {
   const params = useParams();
@@ -393,7 +390,21 @@ export default function ProjectDetailPage() {
       {actionError && <p className="formError" role="alert">{actionError}</p>}
 
       <div className={styles.tasksHeader}>
-        <h2 className="sectionTitle">Tasks</h2>
+        <div className={styles.tasksHeaderLeft}>
+          <h2 className="sectionTitle">Tasks</h2>
+          <div className={styles.viewTabs} role="tablist" aria-label="Task view">
+            <Link
+              href={`/projects/${projectId}`}
+              className={`${styles.viewTab} ${styles.viewTabActive}`}
+              aria-current="page"
+            >
+              List
+            </Link>
+            <Link href={`/projects/${projectId}/board`} className={styles.viewTab}>
+              Board
+            </Link>
+          </div>
+        </div>
         {isAdmin && !showTaskForm && (
           <button type="button" className="btn btnPrimary" onClick={openNewTaskForm}>
             Add task
@@ -445,7 +456,7 @@ export default function ProjectDetailPage() {
                 >
                   {STATUS_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
-                      {opt}
+                      {formatStatus(opt)}
                     </option>
                   ))}
                 </select>
@@ -521,7 +532,7 @@ export default function ProjectDetailPage() {
             <option value="">All statuses</option>
             {STATUS_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>
-                {opt}
+                {formatStatus(opt)}
               </option>
             ))}
           </select>
@@ -636,12 +647,12 @@ export default function ProjectDetailPage() {
                       >
                         {STATUS_OPTIONS.map((opt) => (
                           <option key={opt} value={opt}>
-                            {opt}
+                            {formatStatus(opt)}
                           </option>
                         ))}
                       </select>
                     ) : (
-                      <span>{task.status}</span>
+                      <span>{formatStatus(task.status)}</span>
                     )}
                   </td>
                   <td>

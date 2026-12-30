@@ -20,6 +20,7 @@ def test_dashboard_empty_projects_and_tasks(
         "status_counts": {
             "todo": 0,
             "in_progress": 0,
+            "review": 0,
             "completed": 0,
         },
         "overdue_tasks": 0,
@@ -109,6 +110,7 @@ def test_dashboard_counts_overdue_and_zero_task_employee(
         "status_counts": {
             "todo": 2,
             "in_progress": 1,
+            "review": 0,
             "completed": 1,
         },
         "overdue_tasks": 2,

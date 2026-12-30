@@ -11,13 +11,13 @@ from app.core.permissions import (
     resolve_company_scope,
 )
 from app.models.employee import Employee
-from app.models.enums import TaskStatus
+from app.models.enums import TaskPriority, TaskStatus
 from app.models.project import Project
 from app.models.task import Task
 from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.task_repository import SortOrder, TaskRepository, TaskSortBy
-from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
+from app.schemas.task import TaskCreate, TaskMoveRequest, TaskResponse, TaskUpdate
 from app.services.notification_service import NotificationService
 
 
@@ -38,6 +38,7 @@ class TaskService:
             description=task.description,
             status=task.status,
             priority=task.priority,
+            position=task.position,
             due_date=task.due_date,
             is_overdue=calculate_is_overdue(task.due_date, task.status, today=today),
             completed_at=task.completed_at,
@@ -87,6 +88,11 @@ class TaskService:
                 raise NotFoundError(f"Task with id {task_id} not found.")
         return task
 
+    def _reindex_column(self, tasks: list[Task]) -> None:
+        for index, item in enumerate(tasks):
+            if item.position != index:
+                item.position = index
+
     def list_tasks(
         self,
         *,
@@ -94,6 +100,7 @@ class TaskService:
         company_id: int | None = None,
         project_id: int | None = None,
         status: TaskStatus | None = None,
+        priority: TaskPriority | None = None,
         assigned_to: int | None = None,
         unassigned: bool = False,
         search: str | None = None,
@@ -111,6 +118,7 @@ class TaskService:
             company_id=scoped_company_id,
             project_id=project_id,
             status=status,
+            priority=priority,
             assigned_to=assigned_to,
             unassigned=unassigned,
             search=search,
@@ -125,6 +133,7 @@ class TaskService:
         *,
         current_user: Employee | None = None,
         status: TaskStatus | None = None,
+        priority: TaskPriority | None = None,
         assigned_to: int | None = None,
         unassigned: bool = False,
         search: str | None = None,
@@ -137,6 +146,7 @@ class TaskService:
             company_id=project.company_id,
             project_id=project_id,
             status=status,
+            priority=priority,
             assigned_to=assigned_to,
             unassigned=unassigned,
             search=search,
@@ -160,6 +170,8 @@ class TaskService:
 
         today = get_today_ist()
         self._validate_due_date_not_past(data.due_date, today)
+        self.project_repo.lock_for_update(data.project_id)
+        next_position = self.repo.get_next_position(data.project_id, data.status)
 
         task = Task(
             project_id=data.project_id,
@@ -168,6 +180,7 @@ class TaskService:
             description=data.description,
             status=data.status,
             priority=data.priority,
+            position=next_position,
             due_date=data.due_date,
             completed_at=datetime.now(timezone.utc) if data.status == TaskStatus.COMPLETED else None,
         )
@@ -226,6 +239,25 @@ class TaskService:
                 setattr(task, field_name, changes[field_name])
 
         if "status" in changes and task.status != previous_status:
+            next_status = task.status
+            # Load both columns with task's DB status intact before mutating positions.
+            task.status = previous_status
+            self.project_repo.lock_for_update(project.id)
+            old_column = [
+                item
+                for item in self.repo.list_column_for_update(project.id, previous_status)
+                if item.id != task.id
+            ]
+            target_column = [
+                item
+                for item in self.repo.list_column_for_update(project.id, next_status)
+                if item.id != task.id
+            ]
+            task.status = next_status
+            self._reindex_column(old_column)
+            target_column.append(task)
+            self._reindex_column(target_column)
+
             if task.status == TaskStatus.COMPLETED:
                 task.completed_at = datetime.now(timezone.utc)
             elif previous_status == TaskStatus.COMPLETED:
@@ -258,9 +290,110 @@ class TaskService:
         self.db.refresh(task)
         return self._to_response(task, today=today)
 
+    def move_task(
+        self,
+        task_id: int,
+        data: TaskMoveRequest,
+        *,
+        current_user: Employee | None = None,
+    ) -> TaskResponse:
+        """Move a task to a status column and position atomically in one transaction.
+
+        Supports optional before_task_id / after_task_id anchors so filtered Kanban
+        views keep full-column positions accurate without overwriting hidden tasks.
+        """
+        task = self._get_task_or_404(task_id, current_user)
+        project = self._get_scoped_project(task.project_id, current_user)
+
+        # Serialize board moves inside this project to prevent race conditions.
+        self.project_repo.lock_for_update(project.id)
+        self.db.refresh(task)
+
+        if current_user is not None and not current_user.is_admin:
+            if task.assigned_to != current_user.id:
+                raise ForbiddenError("You can only move tasks assigned to you.")
+
+        if data.before_task_id == task.id or data.after_task_id == task.id:
+            raise BusinessValidationError("A task cannot be positioned relative to itself.")
+
+        old_status = task.status
+        target_status = data.status
+        status_changed = target_status != old_status
+
+        source_column = [
+            item
+            for item in self.repo.list_column_for_update(project.id, old_status)
+            if item.id != task.id
+        ]
+        if status_changed:
+            target_column = [
+                item
+                for item in self.repo.list_column_for_update(project.id, target_status)
+                if item.id != task.id
+            ]
+        else:
+            target_column = source_column
+
+        if data.before_task_id is not None:
+            anchor_index = next(
+                (i for i, item in enumerate(target_column) if item.id == data.before_task_id),
+                None,
+            )
+            if anchor_index is None:
+                raise BusinessValidationError(
+                    "Reference task for positioning was not found in the target column."
+                )
+            insert_index = anchor_index
+        elif data.after_task_id is not None:
+            anchor_index = next(
+                (i for i, item in enumerate(target_column) if item.id == data.after_task_id),
+                None,
+            )
+            if anchor_index is None:
+                raise BusinessValidationError(
+                    "Reference task for positioning was not found in the target column."
+                )
+            insert_index = anchor_index + 1
+        elif data.position is not None:
+            insert_index = min(data.position, len(target_column))
+        else:
+            insert_index = len(target_column)
+
+        target_column.insert(insert_index, task)
+
+        if status_changed:
+            task.status = target_status
+            self._reindex_column(source_column)
+        self._reindex_column(target_column)
+
+        if status_changed:
+            if target_status == TaskStatus.COMPLETED:
+                task.completed_at = datetime.now(timezone.utc)
+            elif old_status == TaskStatus.COMPLETED:
+                task.completed_at = None
+
+            if current_user is not None:
+                self.notification_service.notify_task_status_changed(
+                    task=task,
+                    project=project,
+                    actor=current_user,
+                    old_status=old_status,
+                    new_status=target_status,
+                )
+
+        self.db.commit()
+        self.db.refresh(task)
+        return self._to_response(task, today=get_today_ist())
+
     def delete_task(self, task_id: int, current_user: Employee | None = None) -> None:
         task = self._get_task_or_404(task_id, current_user)
+        project_id = task.project_id
+        task_status = task.status
+        self.project_repo.lock_for_update(project_id)
         self.repo.delete(task)
+        self.db.flush()
+        remaining = self.repo.list_column_for_update(project_id, task_status)
+        self._reindex_column(remaining)
         self.db.commit()
 
     def send_overdue_reminder(

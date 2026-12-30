@@ -242,6 +242,16 @@ def seed_tasks_and_activities(
         if existing is not None:
             continue
 
+        existing_in_col = list(
+            db.scalars(
+                select(Task.position).where(
+                    Task.project_id == project.id,
+                    Task.status == data["status"],
+                )
+            ).all()
+        )
+        next_pos = (max(existing_in_col) + 1) if existing_in_col else 0
+
         assignee = employees[data["assigned_email"]] if data["assigned_email"] else None
         task = Task(
             project_id=project.id,
@@ -250,6 +260,7 @@ def seed_tasks_and_activities(
             description=data["description"],
             status=data["status"],
             priority=data["priority"],
+            position=next_pos,
             due_date=data["due_date"],
         )
         db.add(task)

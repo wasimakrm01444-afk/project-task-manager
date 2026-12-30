@@ -44,8 +44,45 @@
   margin-bottom: 12px;
 }
 
+.tasksHeaderLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
 .tasksHeader h2 {
   margin: 0;
+}
+
+.viewTabs {
+  display: inline-flex;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.viewTab {
+  padding: 5px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  text-decoration: none;
+}
+
+.viewTab + .viewTab {
+  border-left: 1px solid #94a3b8;
+}
+
+.viewTab:hover:not(.viewTabActive) {
+  background: #f1f5f9;
+  text-decoration: none;
+}
+
+.viewTabActive {
+  background: #14213d;
+  color: #ffffff;
 }
 
 .taskFormCard {

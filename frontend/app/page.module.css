@@ -1,6 +1,6 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 28px;
 }
@@ -17,30 +17,8 @@
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
-/* 1 & 2: Total Projects / Total Tasks (blue) */
-.statCard:nth-child(1),
-.statCard:nth-child(2) {
+.totalCard {
   border-left-color: #2563eb;
-}
-
-/* 3: Todo / Pending (grey) */
-.statCard:nth-child(3) {
-  border-left-color: #64748b;
-}
-
-/* 4: In Progress (amber) */
-.statCard:nth-child(4) {
-  border-left-color: #d97706;
-}
-
-/* 5: Completed (green) */
-.statCard:nth-child(5) {
-  border-left-color: #16a34a;
-}
-
-/* 6: Overdue (red) */
-.statCard:nth-child(6) {
-  border-left-color: #dc2626;
 }
 
 .overdueCard {
@@ -75,23 +53,27 @@
 }
 
 .todoCard {
-  border-left-color: #64748b !important;
+  border-left-color: #64748b;
 }
 
 .progressCard {
-  border-left-color: #d97706 !important;
+  border-left-color: #d97706;
+}
+
+.reviewCard {
+  border-left-color: #7c3aed;
 }
 
 .completedCard {
-  border-left-color: #16a34a !important;
+  border-left-color: #16a34a;
 }
 
 .overdueBorder {
-  border-left-color: #dc2626 !important;
+  border-left-color: #dc2626;
 }
 
 .dueSoonCard {
-  border-left-color: #d97706 !important;
+  border-left-color: #d97706;
 }
 
 .dueSoonValue {

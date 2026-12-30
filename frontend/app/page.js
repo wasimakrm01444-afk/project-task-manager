@@ -6,15 +6,8 @@ import { useCurrentUser } from "../components/AuthShell";
 import Badge from "../components/Badge";
 import StateMessage from "../components/StateMessage";
 import { apiRequest, formatDate } from "../lib/api";
+import { STATUS_OPTIONS, formatStatus, priorityTone } from "../lib/status";
 import styles from "./page.module.css";
-
-const STATUS_OPTIONS = ["Todo", "In Progress", "Completed"];
-
-function priorityTone(priority) {
-  if (priority === "High") return "red";
-  if (priority === "Medium") return "blue";
-  return "neutral";
-}
 
 function AdminDashboard({ isSuperAdmin }) {
   const [summary, setSummary] = useState(null);
@@ -130,28 +123,32 @@ function AdminDashboard({ isSuperAdmin }) {
       ) : (
         <>
           <div className={styles.grid}>
-            <div className={styles.statCard}>
+            <div className={`${styles.statCard} ${styles.totalCard}`}>
               <span className={styles.statLabel}>Total Projects</span>
               <span className={styles.statValue}>{summary.total_projects}</span>
             </div>
-            <div className={styles.statCard}>
+            <div className={`${styles.statCard} ${styles.totalCard}`}>
               <span className={styles.statLabel}>Total Tasks</span>
               <span className={styles.statValue}>{summary.total_tasks}</span>
             </div>
-            <div className={styles.statCard}>
-              <span className={styles.statLabel}>Todo (Pending)</span>
+            <div className={`${styles.statCard} ${styles.todoCard}`}>
+              <span className={styles.statLabel}>To Do</span>
               <span className={styles.statValue}>{summary.status_counts.todo}</span>
             </div>
-            <div className={styles.statCard}>
+            <div className={`${styles.statCard} ${styles.progressCard}`}>
               <span className={styles.statLabel}>In Progress</span>
               <span className={styles.statValue}>{summary.status_counts.in_progress}</span>
             </div>
-            <div className={styles.statCard}>
+            <div className={`${styles.statCard} ${styles.reviewCard}`}>
+              <span className={styles.statLabel}>Review</span>
+              <span className={styles.statValue}>{summary.status_counts.review || 0}</span>
+            </div>
+            <div className={`${styles.statCard} ${styles.completedCard}`}>
               <span className={styles.statLabel}>Completed</span>
               <span className={styles.statValue}>{summary.status_counts.completed}</span>
             </div>
             <div
-              className={`${styles.statCard} ${
+              className={`${styles.statCard} ${styles.overdueBorder} ${
                 summary.overdue_tasks > 0 ? styles.overdueCard : ""
               }`}
             >
@@ -283,17 +280,21 @@ function EmployeeDashboard() {
       </div>
 
       <div className={styles.grid}>
-        <div className={styles.statCard}>
+        <div className={`${styles.statCard} ${styles.totalCard}`}>
           <span className={styles.statLabel}>My Tasks</span>
           <span className={styles.statValue}>{data.total_tasks}</span>
         </div>
         <div className={`${styles.statCard} ${styles.todoCard}`}>
-          <span className={styles.statLabel}>Todo (Pending)</span>
+          <span className={styles.statLabel}>To Do</span>
           <span className={styles.statValue}>{data.status_counts.todo}</span>
         </div>
         <div className={`${styles.statCard} ${styles.progressCard}`}>
           <span className={styles.statLabel}>In Progress</span>
           <span className={styles.statValue}>{data.status_counts.in_progress}</span>
+        </div>
+        <div className={`${styles.statCard} ${styles.reviewCard}`}>
+          <span className={styles.statLabel}>Review</span>
+          <span className={styles.statValue}>{data.status_counts.review || 0}</span>
         </div>
         <div className={`${styles.statCard} ${styles.completedCard}`}>
           <span className={styles.statLabel}>Completed</span>
@@ -377,7 +378,7 @@ function EmployeeDashboard() {
                     >
                       {STATUS_OPTIONS.map((opt) => (
                         <option key={opt} value={opt}>
-                          {opt}
+                          {formatStatus(opt)}
                         </option>
                       ))}
                     </select>

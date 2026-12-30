@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.enums import TaskPriority, TaskStatus
 
@@ -74,6 +74,19 @@ class TaskUpdate(BaseModel):
         return value
 
 
+class TaskMoveRequest(BaseModel):
+    status: TaskStatus
+    position: int | None = Field(default=None, ge=0)
+    before_task_id: int | None = None
+    after_task_id: int | None = None
+
+    @model_validator(mode="after")
+    def validate_single_anchor(self) -> "TaskMoveRequest":
+        if self.before_task_id is not None and self.after_task_id is not None:
+            raise ValueError("Provide at most one of before_task_id or after_task_id.")
+        return self
+
+
 class TaskResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -84,6 +97,7 @@ class TaskResponse(BaseModel):
     description: str
     status: TaskStatus
     priority: TaskPriority
+    position: int = 0
     due_date: date | None
     is_overdue: bool
     completed_at: datetime | None = None

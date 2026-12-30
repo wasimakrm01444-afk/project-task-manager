@@ -296,7 +296,7 @@ def test_employee_my_dashboard_returns_only_own_tasks_overdue_first(
     body = resp.json()
 
     assert body["total_tasks"] == 3
-    assert body["status_counts"] == {"todo": 1, "in_progress": 1, "completed": 1}
+    assert body["status_counts"] == {"todo": 1, "in_progress": 1, "review": 0, "completed": 1}
     assert body["overdue_tasks"] == 1
     assert body["due_soon_tasks"] == 1
     assert [t["title"] for t in body["tasks"]] == [

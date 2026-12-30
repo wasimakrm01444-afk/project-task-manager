@@ -53,6 +53,7 @@ class DashboardService:
             status_counts=StatusCounts(
                 todo=by_status.get(TaskStatus.TODO, 0),
                 in_progress=by_status.get(TaskStatus.IN_PROGRESS, 0),
+                review=by_status.get(TaskStatus.REVIEW, 0),
                 completed=by_status.get(TaskStatus.COMPLETED, 0),
             ),
             overdue_tasks=self.repo.count_overdue_tasks(today, company_id=scoped_company_id),
@@ -67,6 +68,7 @@ class DashboardService:
 
         todo = 0
         in_progress = 0
+        review = 0
         completed = 0
         overdue = 0
         due_soon = 0
@@ -82,6 +84,8 @@ class DashboardService:
 
             if task.status == TaskStatus.COMPLETED:
                 completed += 1
+            elif task.status == TaskStatus.REVIEW:
+                review += 1
             elif task.status == TaskStatus.IN_PROGRESS:
                 in_progress += 1
             else:
@@ -121,6 +125,7 @@ class DashboardService:
             status_counts=StatusCounts(
                 todo=todo,
                 in_progress=in_progress,
+                review=review,
                 completed=completed,
             ),
             overdue_tasks=overdue,

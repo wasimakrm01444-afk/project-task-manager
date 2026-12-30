@@ -25,7 +25,13 @@
 }
 
 .actionCol {
-  width: 100px;
+  width: 140px;
+  white-space: nowrap;
+}
+
+.actionBtns {
+  display: flex;
+  gap: 6px;
 }
 
 @media (max-width: 720px) {

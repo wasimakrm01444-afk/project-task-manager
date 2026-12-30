@@ -83,6 +83,7 @@ class ProgressService:
                 name=name,
                 total=0,
                 completed=0,
+                review=0,
                 in_progress=0,
                 todo=0,
                 overdue=0,
@@ -94,6 +95,7 @@ class ProgressService:
             name="Unassigned",
             total=0,
             completed=0,
+            review=0,
             in_progress=0,
             todo=0,
             overdue=0,
@@ -101,6 +103,7 @@ class ProgressService:
 
         todo_total = 0
         in_progress_total = 0
+        review_total = 0
         completed_total = 0
 
         for task in tasks:
@@ -128,6 +131,9 @@ class ProgressService:
             if task.status == TaskStatus.COMPLETED:
                 row.completed += 1
                 completed_total += 1
+            elif task.status == TaskStatus.REVIEW:
+                row.review += 1
+                review_total += 1
             elif task.status == TaskStatus.IN_PROGRESS:
                 row.in_progress += 1
                 in_progress_total += 1
@@ -147,6 +153,7 @@ class ProgressService:
             status_counts=StatusCounts(
                 todo=todo_total,
                 in_progress=in_progress_total,
+                review=review_total,
                 completed=completed_total,
             ),
             per_employee=employee_list,

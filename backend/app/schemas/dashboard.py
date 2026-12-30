@@ -6,6 +6,7 @@ from pydantic import BaseModel
 class StatusCounts(BaseModel):
     todo: int = 0
     in_progress: int = 0
+    review: int = 0
     completed: int = 0
 
 

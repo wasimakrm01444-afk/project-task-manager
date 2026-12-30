@@ -29,12 +29,18 @@ function describeSlice(cx, cy, radius, startAngle, endAngle) {
 
 function StatusPieChart({ statusCounts }) {
   const items = [
-    { key: "todo", label: "Todo", count: statusCounts?.todo || 0, color: "#64748b" },
+    { key: "todo", label: "To Do", count: statusCounts?.todo || 0, color: "#64748b" },
     {
       key: "in_progress",
       label: "In Progress",
       count: statusCounts?.in_progress || 0,
       color: "#d97706",
+    },
+    {
+      key: "review",
+      label: "Review",
+      count: statusCounts?.review || 0,
+      color: "#7c3aed",
     },
     {
       key: "completed",
@@ -213,7 +219,12 @@ export default function ProgressPage() {
 
   const buckets = mode === "weekly" ? data?.weekly || [] : data?.monthly || [];
   const people = data?.per_employee || [];
-  const statusCounts = data?.status_counts || { todo: 0, in_progress: 0, completed: 0 };
+  const statusCounts = data?.status_counts || {
+    todo: 0,
+    in_progress: 0,
+    review: 0,
+    completed: 0,
+  };
   const maxBucketValue = Math.max(
     1,
     ...buckets.map((b) => Math.max(b.created, b.completed))
@@ -353,8 +364,9 @@ export default function ProgressPage() {
                 <th className={styles.progressCol}>Completion</th>
                 <th className={styles.numCol}>Total</th>
                 <th className={styles.numCol}>Completed</th>
+                <th className={styles.numCol}>Review</th>
                 <th className={styles.numCol}>In Progress</th>
-                <th className={styles.numCol}>Todo</th>
+                <th className={styles.numCol}>To Do</th>
                 <th className={styles.numCol}>Overdue</th>
               </tr>
             </thead>
@@ -393,6 +405,7 @@ export default function ProgressPage() {
                     </td>
                     <td className={styles.numCol}>{person.total}</td>
                     <td className={styles.numCol}>{person.completed}</td>
+                    <td className={styles.numCol}>{person.review || 0}</td>
                     <td className={styles.numCol}>{person.in_progress}</td>
                     <td className={styles.numCol}>{person.todo}</td>
                     <td className={`${styles.numCol} ${person.overdue > 0 ? styles.overdueNum : ""}`}>

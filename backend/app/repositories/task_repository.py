@@ -1,6 +1,6 @@
 from typing import Literal
 
-from sqlalchemy import case, nulls_last, or_, select
+from sqlalchemy import case, func, nulls_last, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import TaskPriority, TaskStatus
@@ -8,7 +8,7 @@ from app.models.project import Project
 from app.models.task import Task
 from app.repositories.base import BaseRepository
 
-TaskSortBy = Literal["created_at", "priority", "due_date"]
+TaskSortBy = Literal["created_at", "priority", "due_date", "position"]
 SortOrder = Literal["asc", "desc"]
 
 
@@ -24,12 +24,31 @@ class TaskRepository(BaseRepository[Task]):
     def list_by_project(self, project_id: int) -> list[Task]:
         return self.list_filtered(project_id=project_id, sort_by="created_at", sort_order="asc")
 
+    def list_column_for_update(self, project_id: int, status: TaskStatus) -> list[Task]:
+        """Load tasks in one board column ordered deterministically for reordering."""
+        stmt = (
+            select(Task)
+            .where(Task.project_id == project_id, Task.status == status)
+            .order_by(Task.position.asc(), Task.id.asc())
+            .with_for_update()
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def get_next_position(self, project_id: int, status: TaskStatus) -> int:
+        stmt = select(func.max(Task.position)).where(
+            Task.project_id == project_id,
+            Task.status == status,
+        )
+        max_pos = self.db.scalar(stmt)
+        return 0 if max_pos is None else int(max_pos) + 1
+
     def list_filtered(
         self,
         *,
         company_id: int | None = None,
         project_id: int | None = None,
         status: TaskStatus | None = None,
+        priority: TaskPriority | None = None,
         assigned_to: int | None = None,
         unassigned: bool = False,
         search: str | None = None,
@@ -47,6 +66,9 @@ class TaskRepository(BaseRepository[Task]):
         if status is not None:
             stmt = stmt.where(Task.status == status)
 
+        if priority is not None:
+            stmt = stmt.where(Task.priority == priority)
+
         if unassigned:
             stmt = stmt.where(Task.assigned_to.is_(None))
         elif assigned_to is not None:
@@ -63,10 +85,16 @@ class TaskRepository(BaseRepository[Task]):
                     )
                 )
 
-        # Default sort direction: earliest due date first; newest created / highest priority first.
-        effective_order: SortOrder = sort_order or ("asc" if sort_by == "due_date" else "desc")
+        # Default sort direction: earliest due date / lowest position first;
+        # newest created / highest priority first.
+        effective_order: SortOrder = sort_order or (
+            "asc" if sort_by in ("due_date", "position") else "desc"
+        )
 
-        if sort_by == "priority":
+        if sort_by == "position":
+            pos_expr = Task.position.asc() if effective_order == "asc" else Task.position.desc()
+            stmt = stmt.order_by(pos_expr, Task.id.asc())
+        elif sort_by == "priority":
             # Rank priorities explicitly: Low=1, Medium=2, High=3.
             priority_rank = case(
                 (Task.priority == TaskPriority.LOW, 1),
