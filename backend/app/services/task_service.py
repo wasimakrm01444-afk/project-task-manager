@@ -73,7 +73,9 @@ class TaskService:
             raise NotFoundError(f"Employee with id {employee_id} not found.")
         if employee.is_admin:
             raise BusinessValidationError("Admin accounts cannot be assigned tasks.")
-        if not can_assign_employee_to_project(employee, project):
+        if not can_assign_employee_to_project(employee, project) and not self.member_repo.is_member(
+            project.id, employee.id
+        ):
             raise BusinessValidationError(
                 "Employee does not belong to this project's company."
             )

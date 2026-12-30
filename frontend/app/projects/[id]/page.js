@@ -107,10 +107,8 @@ export default function ProjectDetailPage() {
     setLoadingPage(true);
     setPageError("");
     try {
-      const [projData, empData] = await Promise.all([
-        apiRequest(`/projects/${projectId}`),
-        apiRequest("/employees"),
-      ]);
+      const projData = await apiRequest(`/projects/${projectId}`);
+      const empData = await apiRequest(`/employees?company_id=${projData.company_id}`);
       setProject(projData);
       setProjName(projData.name);
       setProjDescription(projData.description);
@@ -314,7 +312,7 @@ export default function ProjectDetailPage() {
   }
 
   async function handleSendReminder(task) {
-    const assignee = employees.find((emp) => emp.id === task.assigned_to);
+    const assignee = assignableEmployees.find((emp) => emp.id === task.assigned_to);
     const recipientLabel = assignee ? assignee.name : "the assigned employee";
     const confirmed = window.confirm(
       `Send an overdue reminder email to ${recipientLabel} for "${task.title}"?`
@@ -345,6 +343,17 @@ export default function ProjectDetailPage() {
   const hasActiveFilters = Boolean(search.trim() || statusFilter || assigneeFilter);
   const isArchived = Boolean(project?.is_archived);
   const isMember = members.some((m) => m.employee_id === currentUser?.id);
+  const assignableEmployees = [
+    ...employees,
+    ...members
+      .filter((m) => m.is_external && !employees.some((e) => e.id === m.employee_id))
+      .map((m) => ({
+        id: m.employee_id,
+        name: m.company_name ? `${m.name} (${m.company_name})` : m.name,
+        role: m.role,
+        is_external: true,
+      })),
+  ];
 
   if (loadingPage) {
     return (
@@ -535,7 +544,7 @@ export default function ProjectDetailPage() {
                   onChange={(e) => setTaskAssignedTo(e.target.value)}
                 >
                   <option value="">Unassigned</option>
-                  {employees.map((emp) => (
+                  {assignableEmployees.map((emp) => (
                     <option key={emp.id} value={String(emp.id)}>
                       {emp.name}
                     </option>
@@ -643,7 +652,7 @@ export default function ProjectDetailPage() {
           >
             <option value="">All assignees</option>
             <option value="unassigned">Unassigned</option>
-            {employees.map((emp) => (
+            {assignableEmployees.map((emp) => (
               <option key={emp.id} value={String(emp.id)}>
                 {emp.name}
               </option>
@@ -721,7 +730,7 @@ export default function ProjectDetailPage() {
             </thead>
             <tbody>
               {tasks.map((task) => {
-                const assignee = employees.find((emp) => emp.id === task.assigned_to);
+                const assignee = assignableEmployees.find((emp) => emp.id === task.assigned_to);
                 const canChangeStatus =
                   !isArchived && (isAdmin || task.assigned_to === currentUser?.id);
                 return (
@@ -768,7 +777,7 @@ export default function ProjectDetailPage() {
                         }
                       >
                         <option value="">Unassigned</option>
-                        {employees.map((emp) => (
+                        {assignableEmployees.map((emp) => (
                           <option key={emp.id} value={String(emp.id)}>
                             {emp.name}
                           </option>

@@ -15,7 +15,20 @@ class ProjectMemberResponse(BaseModel):
     employee_id: int
     name: str
     role: str
+    company_id: int | None = None
+    company_name: str = ""
+    is_external: bool = False
     added_at: datetime
+
+
+class BenchCandidateResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    employee_id: int
+    name: str
+    role: str
+    company_id: int
+    company_name: str
 
 
 class AttachmentResponse(BaseModel):

@@ -114,14 +114,25 @@ export default function ProjectIssuesPage() {
     setLoadingPage(true);
     setPageError("");
     try {
-      const [projData, empData, taskData, memberData] = await Promise.all([
-        apiRequest(`/projects/${projectId}`),
-        apiRequest("/employees"),
+      const projData = await apiRequest(`/projects/${projectId}`);
+      const [empData, taskData, memberData] = await Promise.all([
+        apiRequest(`/employees?company_id=${projData.company_id}`),
         apiRequest(`/projects/${projectId}/tasks`),
         apiRequest(`/projects/${projectId}/members`),
       ]);
+      const mergedEmployees = [
+        ...empData,
+        ...memberData
+          .filter((m) => m.is_external && !empData.some((e) => e.id === m.employee_id))
+          .map((m) => ({
+            id: m.employee_id,
+            name: m.company_name ? `${m.name} (${m.company_name})` : m.name,
+            role: m.role,
+            is_external: true,
+          })),
+      ];
       setProject(projData);
-      setEmployees(empData);
+      setEmployees(mergedEmployees);
       setTasks(taskData);
       setMembers(memberData);
     } catch (err) {

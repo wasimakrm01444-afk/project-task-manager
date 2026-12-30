@@ -269,7 +269,9 @@ class IssueService:
                 raise NotFoundError(f"Employee with id {changes['assigned_to']} not found.")
             if new_assignee.is_admin:
                 raise BusinessValidationError("Admin accounts cannot be assigned issues.")
-            if not can_assign_employee_to_project(new_assignee, project):
+            if not can_assign_employee_to_project(
+                new_assignee, project
+            ) and not self.member_repo.is_member(project.id, new_assignee.id):
                 raise BusinessValidationError("Employee does not belong to this project's company.")
 
         previous_assigned_to = issue.assigned_to

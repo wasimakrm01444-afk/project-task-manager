@@ -175,12 +175,24 @@ export default function ProjectBoardPage() {
     setLoadingPage(true);
     setPageError("");
     try {
-      const [projData, empData] = await Promise.all([
-        apiRequest(`/projects/${projectId}`),
-        apiRequest("/employees"),
+      const projData = await apiRequest(`/projects/${projectId}`);
+      const [empData, memberData] = await Promise.all([
+        apiRequest(`/employees?company_id=${projData.company_id}`),
+        apiRequest(`/projects/${projectId}/members`),
       ]);
+      const merged = [
+        ...empData,
+        ...memberData
+          .filter((m) => m.is_external && !empData.some((e) => e.id === m.employee_id))
+          .map((m) => ({
+            id: m.employee_id,
+            name: m.company_name ? `${m.name} (${m.company_name})` : m.name,
+            role: m.role,
+            is_external: true,
+          })),
+      ];
       setProject(projData);
-      setEmployees(empData);
+      setEmployees(merged);
     } catch (err) {
       setPageError(err.message || "Could not load project.");
     } finally {

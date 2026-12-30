@@ -17,7 +17,11 @@ from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.task_repository import TaskRepository
-from app.schemas.attachment import AttachmentResponse, ProjectMemberResponse
+from app.schemas.attachment import (
+    AttachmentResponse,
+    BenchCandidateResponse,
+    ProjectMemberResponse,
+)
 
 
 class AttachmentService:
@@ -47,13 +51,26 @@ class AttachmentService:
         if not self.member_repo.is_member(project.id, current_user.id):
             raise ForbiddenError("Only project members and admins can perform this action.")
 
-    def _to_member_response(self, member: ProjectMember) -> ProjectMemberResponse:
+    def _to_member_response(
+        self,
+        member: ProjectMember,
+        project_company_id: int | None = None,
+    ) -> ProjectMemberResponse:
+        emp = member.employee
+        emp_company_id = emp.company_id if emp is not None else None
         return ProjectMemberResponse(
             id=member.id,
             project_id=member.project_id,
             employee_id=member.employee_id,
-            name=member.employee.name if member.employee is not None else "",
-            role=member.employee.role if member.employee is not None else "",
+            name=emp.name if emp is not None else "",
+            role=emp.role if emp is not None else "",
+            company_id=emp_company_id,
+            company_name=emp.company_name if emp is not None else "",
+            is_external=(
+                project_company_id is not None
+                and emp_company_id is not None
+                and emp_company_id != project_company_id
+            ),
             added_at=member.added_at,
         )
 
@@ -78,7 +95,34 @@ class AttachmentService:
         current_user: Employee,
     ) -> list[ProjectMemberResponse]:
         project = self._get_scoped_project(project_id, current_user)
-        return [self._to_member_response(m) for m in self.member_repo.list_by_project(project.id)]
+        return [
+            self._to_member_response(m, project.company_id)
+            for m in self.member_repo.list_by_project(project.id)
+        ]
+
+    def list_bench_candidates(
+        self,
+        project_id: int,
+        current_user: Employee,
+        *,
+        qualification: str | None = None,
+    ) -> list[BenchCandidateResponse]:
+        project = self._get_scoped_project(project_id, current_user)
+        candidates = self.member_repo.list_cross_company_bench_candidates(
+            project_id=project.id,
+            project_company_id=project.company_id,
+            qualification=qualification,
+        )
+        return [
+            BenchCandidateResponse(
+                employee_id=emp.id,
+                name=emp.name,
+                role=emp.role,
+                company_id=emp.company_id,
+                company_name=emp.company_name,
+            )
+            for emp in candidates
+        ]
 
     def add_member(
         self,
@@ -95,7 +139,10 @@ class AttachmentService:
         if employee.is_admin:
             raise BusinessValidationError("Admin accounts are already project managers.")
         if not can_assign_employee_to_project(employee, project):
-            raise BusinessValidationError("Employee does not belong to this project's company.")
+            if self.member_repo.count_open_tasks(employee.id) > 0:
+                raise BusinessValidationError(
+                    "Employee does not belong to this project's company and is not currently on the bench."
+                )
         if self.member_repo.is_member(project.id, employee.id):
             raise ConflictError("Employee is already a member of this project.")
 
@@ -103,7 +150,7 @@ class AttachmentService:
         self.member_repo.add(member)
         self.db.commit()
         loaded = self.member_repo.get_membership(project.id, employee.id) or member
-        return self._to_member_response(loaded)
+        return self._to_member_response(loaded, project.company_id)
 
     def remove_member(
         self,

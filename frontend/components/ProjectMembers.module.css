@@ -48,6 +48,10 @@
   color: var(--text-main);
 }
 
+.externalChip {
+  border-color: var(--accent);
+}
+
 .role {
   color: var(--text-muted);
   font-size: 12px;
@@ -66,4 +70,82 @@
 .removeBtn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.benchSection {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.benchHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.benchTitle {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.benchForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.benchForm input {
+  width: 240px;
+  max-width: 100%;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.benchList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.benchItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.benchInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.benchBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .benchForm {
+    width: 100%;
+  }
+
+  .benchForm input {
+    flex: 1;
+    width: auto;
+  }
 }

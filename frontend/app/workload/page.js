@@ -17,6 +17,7 @@ export default function WorkloadPage() {
   const [lanes, setLanes] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [filterCompanyId, setFilterCompanyId] = useState("");
+  const [benchFilter, setBenchFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -94,11 +95,25 @@ export default function WorkloadPage() {
     await reassignTask(info.id, info.fromEmployeeId, targetEmployeeId);
   }
 
+  const employeeLanes = lanes.filter((l) => l.employee_id !== null);
+  const unassignedLane = lanes.find((l) => l.employee_id === null);
+  const benchCount = employeeLanes.filter((l) => l.tasks.length === 0).length;
+  const assignedCount = employeeLanes.filter((l) => l.tasks.length > 0).length;
+  const unassignedCount = unassignedLane ? unassignedLane.tasks.length : 0;
+
+  const visibleLanes = lanes.filter((lane) => {
+    if (benchFilter === "all") return true;
+    if (benchFilter === "bench") {
+      return lane.employee_id === null || lane.tasks.length === 0;
+    }
+    return lane.employee_id !== null && lane.tasks.length > 0;
+  });
+
   if (!isAdmin) {
     return (
       <section>
         <div className="pageHeader">
-          <h1 className="pageTitle">Workload</h1>
+          <h1 className="pageTitle">Workload &amp; Bench</h1>
         </div>
         <StateMessage
           kind="error"
@@ -115,8 +130,11 @@ export default function WorkloadPage() {
     <section>
       <div className="pageHeader">
         <div>
-          <h1 className="pageTitle">Workload Board</h1>
-          <p className="pageSubtitle">Open tasks per person. Drag a card to reassign and notify the new assignee.</p>
+          <h1 className="pageTitle">Workload &amp; Bench</h1>
+          <p className="pageSubtitle">
+            Employees with 0 open tasks are automatically marked On Bench. Drag a card to assign or
+            reassign.
+          </p>
         </div>
         {isSuperAdmin && (
           <select
@@ -136,6 +154,61 @@ export default function WorkloadPage() {
         )}
       </div>
 
+      {!loading && !error && employeeLanes.length > 0 && (
+        <div className={styles.toolbar}>
+          <div className={styles.summaryRow}>
+            <div className={styles.summaryPill}>
+              <span className={styles.summaryLabel}>Employees</span>
+              <strong className={styles.summaryValue}>{employeeLanes.length}</strong>
+            </div>
+            <div className={`${styles.summaryPill} ${styles.summaryBench}`}>
+              <span className={styles.summaryLabel}>On Bench</span>
+              <strong className={styles.summaryValue}>{benchCount}</strong>
+            </div>
+            <div className={styles.summaryPill}>
+              <span className={styles.summaryLabel}>Assigned</span>
+              <strong className={styles.summaryValue}>{assignedCount}</strong>
+            </div>
+            <div className={styles.summaryPill}>
+              <span className={styles.summaryLabel}>Unassigned Tasks</span>
+              <strong className={styles.summaryValue}>{unassignedCount}</strong>
+            </div>
+          </div>
+
+          <div className={styles.filterTabs} role="tablist" aria-label="Filter workload lanes">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={benchFilter === "all"}
+              className={`${styles.filterTab} ${benchFilter === "all" ? styles.filterTabActive : ""}`}
+              onClick={() => setBenchFilter("all")}
+            >
+              All ({employeeLanes.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={benchFilter === "bench"}
+              className={`${styles.filterTab} ${benchFilter === "bench" ? styles.filterTabActive : ""}`}
+              onClick={() => setBenchFilter("bench")}
+            >
+              On Bench ({benchCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={benchFilter === "assigned"}
+              className={`${styles.filterTab} ${
+                benchFilter === "assigned" ? styles.filterTabActive : ""
+              }`}
+              onClick={() => setBenchFilter("assigned")}
+            >
+              Assigned ({assignedCount})
+            </button>
+          </div>
+        </div>
+      )}
+
       {actionError && (
         <p className="formError" role="alert">
           {actionError}
@@ -153,16 +226,30 @@ export default function WorkloadPage() {
           actionLabel="Go to Employees"
           actionHref="/employees"
         />
+      ) : visibleLanes.length === 0 ? (
+        <StateMessage
+          title={benchFilter === "bench" ? "No employees on bench" : "No assigned employees"}
+          message={
+            benchFilter === "bench"
+              ? "Every employee currently has at least one open task."
+              : "No employees currently have open tasks assigned."
+          }
+          actionLabel="Show all"
+          onAction={() => setBenchFilter("all")}
+        />
       ) : (
         <div className={styles.boardScroll}>
           <div className={styles.board}>
-            {lanes.map((lane) => {
+            {visibleLanes.map((lane) => {
               const key = laneKey(lane.employee_id);
               const isOver = dropKey === key && draggedTask !== null;
+              const isOnBench = lane.employee_id !== null && lane.tasks.length === 0;
               return (
                 <div
                   key={key}
-                  className={`${styles.lane} ${isOver ? styles.laneOver : ""}`}
+                  className={`${styles.lane} ${isOnBench ? styles.laneBench : ""} ${
+                    isOver ? styles.laneOver : ""
+                  }`}
                   onDragOver={(e) => {
                     if (!draggedRef.current) return;
                     e.preventDefault();
@@ -176,11 +263,18 @@ export default function WorkloadPage() {
                       <h2 className={styles.laneTitle}>{lane.name}</h2>
                       {lane.role && <div className={styles.laneRole}>{lane.role}</div>}
                     </div>
-                    <span className={styles.count}>{lane.tasks.length}</span>
+                    <div className={styles.laneMeta}>
+                      {isOnBench && <Badge label="On Bench" tone="green" />}
+                      <span className={styles.count}>{lane.tasks.length}</span>
+                    </div>
                   </div>
                   <div className={styles.laneBody}>
                     {lane.tasks.length === 0 ? (
-                      <div className={styles.emptyLane}>No open tasks</div>
+                      <div className={styles.emptyLane}>
+                        {isOnBench
+                          ? "Available — drag a task here to assign"
+                          : "No open tasks"}
+                      </div>
                     ) : (
                       lane.tasks.map((task) => (
                         <article

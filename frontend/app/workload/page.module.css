@@ -1,3 +1,82 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 18px;
+}
+
+.summaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.summaryPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+  font-size: 12px;
+}
+
+.summaryBench {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+}
+
+.summaryBench .summaryLabel,
+.summaryBench .summaryValue {
+  color: var(--success);
+}
+
+.summaryLabel {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.summaryValue {
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.filterTabs {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.filterTab {
+  padding: 6px 14px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.filterTab + .filterTab {
+  border-left: 1px solid var(--border);
+}
+
+.filterTab:hover:not(.filterTabActive) {
+  background: var(--bg-subtle);
+}
+
+.filterTabActive {
+  background: var(--brand-gradient);
+  color: #ffffff;
+}
+
 .boardScroll {
   overflow-x: auto;
   padding-bottom: 8px;
@@ -17,10 +96,14 @@
   background: var(--bg-subtle);
   border: 1px solid var(--border);
   border-top: 3px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--radius);
   display: flex;
   flex-direction: column;
   transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.laneBench {
+  border-top-color: var(--completed);
 }
 
 .laneOver {
@@ -34,6 +117,13 @@
   justify-content: space-between;
   gap: 8px;
   padding: 2px 2px 10px;
+}
+
+.laneMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .laneTitle {
@@ -72,14 +162,16 @@
   font-size: 12px;
   color: var(--text-muted);
   border: 1px dashed var(--border-strong);
-  border-radius: 5px;
+  border-radius: 7px;
+  background: var(--bg-surface);
 }
 
 .card {
   padding: 10px 12px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 6px;

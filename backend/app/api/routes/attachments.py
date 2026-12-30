@@ -11,6 +11,7 @@ from app.core.uploads import read_validated_upload, resolve_storage_path
 from app.models.employee import Employee
 from app.schemas.attachment import (
     AttachmentResponse,
+    BenchCandidateResponse,
     ProjectMemberCreate,
     ProjectMemberResponse,
 )
@@ -32,6 +33,23 @@ def list_project_members(
     db: Session = Depends(get_db),
 ) -> list[ProjectMemberResponse]:
     return AttachmentService(db).list_members(project_id, current_user)
+
+
+@router.get(
+    "/projects/{project_id}/bench-candidates",
+    response_model=list[BenchCandidateResponse],
+)
+def list_bench_candidates(
+    project_id: int,
+    qualification: str | None = None,
+    current_admin: Employee = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> list[BenchCandidateResponse]:
+    return AttachmentService(db).list_bench_candidates(
+        project_id,
+        current_admin,
+        qualification=qualification,
+    )
 
 
 @router.post(
