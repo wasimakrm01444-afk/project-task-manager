@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCurrentUser } from "../../../components/AuthShell";
 import Badge from "../../../components/Badge";
+import ProjectAttachments from "../../../components/ProjectAttachments";
+import ProjectMembers from "../../../components/ProjectMembers";
 import StateMessage from "../../../components/StateMessage";
 import { apiRequest, formatDate } from "../../../lib/api";
 import {
@@ -39,6 +41,7 @@ export default function ProjectDetailPage() {
   const [project, setProject] = useState(null);
   const [employees, setEmployees] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [members, setMembers] = useState([]);
 
   const [loadingPage, setLoadingPage] = useState(true);
   const [pageError, setPageError] = useState("");
@@ -341,6 +344,7 @@ export default function ProjectDetailPage() {
 
   const hasActiveFilters = Boolean(search.trim() || statusFilter || assigneeFilter);
   const isArchived = Boolean(project?.is_archived);
+  const isMember = members.some((m) => m.employee_id === currentUser?.id);
 
   if (loadingPage) {
     return (
@@ -816,6 +820,23 @@ export default function ProjectDetailPage() {
           </table>
         </div>
       )}
+
+      <ProjectMembers
+        projectId={projectId}
+        employees={employees}
+        isAdmin={isAdmin}
+        isArchived={isArchived}
+        onMembersChange={setMembers}
+      />
+
+      <ProjectAttachments
+        projectId={projectId}
+        tasks={tasks}
+        currentUser={currentUser}
+        isAdmin={isAdmin}
+        isMember={isMember}
+        isArchived={isArchived}
+      />
     </section>
   );
 }

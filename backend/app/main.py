@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.api.routes import (
+    attachments,
     auth,
     companies,
     dashboard,
@@ -17,6 +18,7 @@ from app.core.exceptions import (
     EmailDeliveryError,
     ForbiddenError,
     NotFoundError,
+    PayloadTooLargeError,
     ServiceUnavailableError,
     UnauthorizedError,
 )
@@ -71,6 +73,14 @@ async def handle_service_unavailable(
     return JSONResponse(status_code=503, content={"detail": exc.message})
 
 
+@app.exception_handler(PayloadTooLargeError)
+async def handle_payload_too_large(
+    _request: Request,
+    exc: PayloadTooLargeError,
+) -> JSONResponse:
+    return JSONResponse(status_code=413, content={"detail": exc.message})
+
+
 # All routes live under /api so the Next.js rewrite keeps the /api prefix.
 app.include_router(auth.router, prefix="/api")
 app.include_router(companies.router, prefix="/api")
@@ -79,4 +89,5 @@ app.include_router(notifications.router, prefix="/api")
 app.include_router(progress.router, prefix="/api")
 app.include_router(employees.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
+app.include_router(attachments.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")

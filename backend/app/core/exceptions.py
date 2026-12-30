@@ -32,3 +32,7 @@ class ServiceUnavailableError(AppError):
 
 class EmailDeliveryError(AppError):
     """Raised when sending an email fails (maps to HTTP 502)."""
+
+
+class PayloadTooLargeError(AppError):
+    """Raised when an uploaded file exceeds the size limit (maps to HTTP 413)."""

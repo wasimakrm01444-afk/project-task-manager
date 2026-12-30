@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
 
+    upload_dir: str = "/data/uploads"
+
     def get_database_url(self) -> str:
         """Return DATABASE_URL if set; otherwise build it safely from POSTGRES_* values."""
         if self.database_url:

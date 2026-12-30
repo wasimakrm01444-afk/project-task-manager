@@ -20,6 +20,7 @@ from app.models.enums import TaskPriority, TaskStatus
 from app.models.project import Project
 from app.models.task import Task
 from app.repositories.employee_repository import EmployeeRepository
+from app.repositories.project_member_repository import ProjectMemberRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.task_repository import SortOrder, TaskRepository, TaskSortBy
 from app.schemas.task import TaskCreate, TaskMoveRequest, TaskResponse, TaskUpdate
@@ -31,6 +32,7 @@ class TaskService:
         self.db = db
         self.repo = TaskRepository(db)
         self.project_repo = ProjectRepository(db)
+        self.member_repo = ProjectMemberRepository(db)
         self.employee_repo = EmployeeRepository(db)
         self.notification_service = NotificationService(db)
 
@@ -202,6 +204,9 @@ class TaskService:
         self.repo.add(task)
         self.db.flush()  # Assigns task.id inside the same transaction for notifications.
 
+        if assignee is not None:
+            self.member_repo.ensure_member(project.id, assignee.id)
+
         if assignee is not None and current_user is not None:
             self.notification_service.notify_task_assigned(
                 task=task,
@@ -278,6 +283,9 @@ class TaskService:
                 task.completed_at = datetime.now(timezone.utc)
             elif previous_status == TaskStatus.COMPLETED:
                 task.completed_at = None
+
+        if new_assignee is not None:
+            self.member_repo.ensure_member(project.id, new_assignee.id)
 
         if current_user is not None:
             if (

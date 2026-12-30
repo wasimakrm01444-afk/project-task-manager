@@ -1,3 +1,4 @@
+from app.models.attachment import Attachment
 from app.models.company import Company
 from app.models.employee import Employee
 from app.models.enums import (
@@ -8,15 +9,18 @@ from app.models.enums import (
 )
 from app.models.notification import Notification
 from app.models.project import Project
+from app.models.project_member import ProjectMember
 from app.models.task import Task
 from app.models.task_activity import TaskActivity
 
 __all__ = [
+    "Attachment",
     "Company",
     "Employee",
     "Notification",
     "NotificationType",
     "Project",
+    "ProjectMember",
     "Task",
     "TaskActivity",
     "TaskActivityAction",

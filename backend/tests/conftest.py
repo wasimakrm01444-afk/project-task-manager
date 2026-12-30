@@ -98,7 +98,8 @@ def db_session(test_engine) -> Generator[Session, None, None]:
     with test_engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE TABLE notifications, task_activities, tasks, projects, employees, companies "
+                "TRUNCATE TABLE attachments, project_members, notifications, "
+                "task_activities, tasks, projects, employees, companies "
                 "RESTART IDENTITY CASCADE"
             )
         )

@@ -255,6 +255,13 @@ All notification endpoints scope strictly to the signed-in user (`get_current_us
 | `PATCH` | `/api/projects/{project_id}` | **Admin only (`403` for employees).** Partially update project (`200`, `404`, `409` if archived, `422`). |
 | `POST` | `/api/projects/{project_id}/archive` | **Admin only (`403` for employees).** Archive a project in own company (Super Admin: any), recording `archived_at` and `archived_by`. Never deletes data (`404` missing/other company, `409` already archived). |
 | `POST` | `/api/projects/{project_id}/restore` | **Admin only (`403` for employees).** Restore an archived project in own company (Super Admin: any), clearing `archived_at` and `archived_by` (`404` missing/other company, `409` not archived). |
+| `GET` | `/api/projects/{project_id}/members` | List project members (backfilled from task assignees; assigning a task adds the member automatically). |
+| `POST` | `/api/projects/{project_id}/members` | **Admin only.** Add a same-company non-admin employee to a project (`201`, `404`, `409` duplicate or archived). |
+| `DELETE` | `/api/projects/{project_id}/members/{employee_id}` | **Admin only.** Remove a member from a project (`204`, `404`, `409` archived). |
+| `GET` | `/api/projects/{project_id}/attachments` | List project/task attachments (`?task_id=` optional). Shows name, MIME type, size, uploader, and date. |
+| `POST` | `/api/projects/{project_id}/attachments` | **Members & company admins.** Upload PNG, JPEG, GIF, WEBP, or PDF (max 10 MB; verified by magic bytes; stored in `uploads_data` Docker volume under random UUID keys). Returns `403` non-member, `404` other company, `409` archived, `413` >10 MB, `422` invalid file bytes. |
+| `GET` | `/api/attachments/{attachment_id}/download` | **Members & company admins** (checked on every request). Streams file with `X-Content-Type-Options: nosniff` (`?inline=true` for image preview). |
+| `DELETE` | `/api/attachments/{attachment_id}` | **Uploader or company admin.** Delete attachment metadata and stored file (`204`, `403`, `404`, `409` archived). |
 | `DELETE` | `/api/projects/{project_id}` | **Admin only (`403` for employees).** Delete an active project (`204`, `404`, `409` if archived). |
 | `GET` | `/api/projects/{project_id}/tasks` | List tasks for a project, including read-only tasks when viewing an archived project (`404` if missing; `[]` if no tasks). Supports filter/search/sort params below. |
 
@@ -263,6 +270,12 @@ All notification endpoints scope strictly to the signed-in user (`get_current_us
 - No new tasks can be created in an archived project, and existing tasks (plus the project itself) are strictly read-only: creating, editing, moving, deleting, or sending reminders returns **`409 Conflict`**.
 - Tasks in archived projects are excluded from admin/employee dashboards, Progress reports, employee overdue/due-soon alerts, and global `GET /api/tasks` lists until restored.
 - Restoring clears `archived_at`/`archived_by` and makes all tasks active and visible again. No data is deleted when archiving.
+
+### Attachments & Project Members
+- `project_members` is backfilled from existing task assignees, and assigning/reassigning a task automatically adds that employee as a project member.
+- Only project members and company admins (or Super Admin) can upload and download attachments; non-members receive `403`, other companies receive `404`.
+- Files are validated by real magic bytes (PNG, JPEG, GIF, WEBP, PDF) and capped at **10 MB**, stored in the `uploads_data` Docker volume under random UUID keys.
+- Only the uploader or a company admin can delete an attachment. Archived projects are read-only (`409`).
 
 ### Tasks
 | Method | Path | Description |

@@ -1,0 +1,69 @@
+.card {
+  margin-top: 22px;
+  border-left: 4px solid #14213d;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.addForm {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.addForm select {
+  min-width: 210px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.muted {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.role {
+  color: #475569;
+  font-size: 12px;
+}
+
+.removeBtn {
+  border: none;
+  background: transparent;
+  color: #b91c1c;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.removeBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -30,8 +30,12 @@ export async function apiRequest(path, options = {}) {
   };
 
   if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    fetchOptions.body = JSON.stringify(body);
+    if (typeof FormData !== "undefined" && body instanceof FormData) {
+      fetchOptions.body = body;
+    } else {
+      headers["Content-Type"] = "application/json";
+      fetchOptions.body = JSON.stringify(body);
+    }
   }
 
   const response = await fetch(`/api${path}`, fetchOptions);
