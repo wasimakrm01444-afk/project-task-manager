@@ -235,3 +235,124 @@ def test_issue_lifecycle_permissions_mentions_and_notifications(db_session: Sess
         admin_b_client.close()
         carol_b_client.close()
         app.dependency_overrides.clear()
+
+
+def test_issue_edge_permissions_validation_and_super_admin_isolation(
+    db_session: Session,
+    admin_user: Employee,
+) -> None:
+    admin_a, alice, bob, eve, _admin_b, carol_b, proj_a, proj_b, _task_a = _seed_issue_world(
+        db_session
+    )
+    task_b = Task(
+        project_id=proj_b.id,
+        assigned_to=carol_b.id,
+        title="Beta task",
+        description="",
+        status=TaskStatus.TODO,
+        priority=TaskPriority.LOW,
+        position=0,
+    )
+    db_session.add(task_b)
+    db_session.commit()
+
+    def override_get_db() -> Generator[Session, None, None]:
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as anon:
+            assert anon.get(f"/api/projects/{proj_a.id}/issues").status_code == 401
+            assert anon.post(
+                f"/api/projects/{proj_a.id}/issues",
+                json={"title": "No auth"},
+            ).status_code == 401
+
+        with (
+            TestClient(app) as admin_a_c,
+            TestClient(app) as alice_c,
+            TestClient(app) as eve_c,
+            TestClient(app) as carol_b_c,
+            TestClient(app) as super_c,
+        ):
+            assert admin_a_c.post("/api/auth/login", json={"username": "iss_admin_a", "password": "PassAlpha123"}).status_code == 200
+            assert alice_c.post("/api/auth/login", json={"username": "iss_alice", "password": "PassAlpha123"}).status_code == 200
+            assert eve_c.post("/api/auth/login", json={"username": "iss_eve", "password": "PassAlpha123"}).status_code == 200
+            assert carol_b_c.post("/api/auth/login", json={"username": "iss_carol", "password": "PassBeta123"}).status_code == 200
+            assert super_c.post("/api/auth/login", json={"username": admin_user.username, "password": "AdminTestPassword123"}).status_code == 200
+
+            # Validation errors: blank title, invalid severity, task from wrong project.
+            assert alice_c.post(f"/api/projects/{proj_a.id}/issues", json={"title": "   "}).status_code == 422
+            assert alice_c.post(
+                f"/api/projects/{proj_a.id}/issues",
+                json={"title": "Bad sev", "severity": "Blocker"},
+            ).status_code == 422
+            assert alice_c.post(
+                f"/api/projects/{proj_a.id}/issues",
+                json={"title": "Cross task", "task_id": task_b.id},
+            ).status_code == 404
+
+            # Create issue as Alice.
+            issue = alice_c.post(
+                f"/api/projects/{proj_a.id}/issues",
+                json={"title": "Validation edge", "severity": "High"},
+            ).json()
+            issue_id = issue["id"]
+
+            # Non-admin cannot change title/description/severity or unassigned status (403).
+            for payload in (
+                {"title": "Nope"},
+                {"description": "Nope"},
+                {"severity": "Low"},
+                {"status": "In Progress"},
+            ):
+                assert alice_c.patch(f"/api/issues/{issue_id}", json=payload).status_code == 403
+
+            # Admin cannot assign to Company B employee or to an admin account (422).
+            assert admin_a_c.patch(f"/api/issues/{issue_id}", json={"assigned_to": carol_b.id}).status_code == 422
+            assert admin_a_c.patch(f"/api/issues/{issue_id}", json={"assigned_to": admin_a.id}).status_code == 422
+
+            # Assigning Eve auto-adds Eve to project_members.
+            assert admin_a_c.patch(f"/api/issues/{issue_id}", json={"assigned_to": eve.id}).status_code == 200
+            member_ids = [m["employee_id"] for m in admin_a_c.get(f"/api/projects/{proj_a.id}/members").json()]
+            assert eve.id in member_ids
+
+            # Same-assignee & same-status no-op creates no extra activity.
+            act_count = len(admin_a_c.get(f"/api/issues/{issue_id}").json()["activities"])
+            assert admin_a_c.patch(f"/api/issues/{issue_id}", json={"assigned_to": eve.id, "status": "Open"}).status_code == 200
+            assert len(admin_a_c.get(f"/api/issues/{issue_id}").json()["activities"]) == act_count
+
+            # Company B employee gets 404 on every Company A issue endpoint.
+            assert carol_b_c.get(f"/api/projects/{proj_a.id}/issues").status_code == 404
+            assert carol_b_c.post(f"/api/projects/{proj_a.id}/issues", json={"title": "Cross"}).status_code == 404
+            assert carol_b_c.get(f"/api/issues/{issue_id}").status_code == 404
+            assert carol_b_c.patch(f"/api/issues/{issue_id}", json={"status": "Closed"}).status_code == 404
+            assert carol_b_c.post(f"/api/issues/{issue_id}/reopen").status_code == 404
+            assert carol_b_c.post(f"/api/issues/{issue_id}/comments", json={"body": "Nope"}).status_code == 404
+
+            # Blank comment rejected (422); self-mention & unknown username ignored cleanly.
+            assert alice_c.post(f"/api/issues/{issue_id}/comments", json={"body": "   "}).status_code == 422
+            alice_c.post("/api/notifications/read-all")
+            assert alice_c.post(
+                f"/api/issues/{issue_id}/comments",
+                json={"body": "Self @iss_alice and @does_not_exist"},
+            ).status_code == 201
+            assert alice_c.get("/api/notifications/unread-count").json() == {"unread_count": 0}
+
+            # Close & reopen as Super Admin (clears resolved_at and closed_at).
+            closed = super_c.patch(f"/api/issues/{issue_id}", json={"status": "Closed"})
+            assert closed.status_code == 200
+            assert closed.json()["resolved_at"] is not None
+            assert closed.json()["closed_at"] is not None
+
+            reopened = super_c.post(f"/api/issues/{issue_id}/reopen")
+            assert reopened.status_code == 200
+            assert reopened.json()["status"] == "Open"
+            assert reopened.json()["resolved_at"] is None
+            assert reopened.json()["closed_at"] is None
+
+            # Combined filter + invalid enum check.
+            assert len(super_c.get(f"/api/projects/{proj_a.id}/issues?status=Open&severity=High").json()) == 1
+            assert super_c.get(f"/api/projects/{proj_a.id}/issues?status=Invalid").status_code == 422
+    finally:
+        app.dependency_overrides.clear()

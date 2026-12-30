@@ -248,15 +248,25 @@ export default function ProjectIssuesPage() {
     );
   }
 
-  const canChangeSelectedStatus =
-    selectedIssue &&
-    !isArchived &&
-    (isAdmin || selectedIssue.assigned_to === currentUser?.id);
   const canReopenSelected =
     selectedIssue &&
     !isArchived &&
     CLOSED_STATUSES.has(selectedIssue.status) &&
     (isAdmin || selectedIssue.reporter_id === currentUser?.id);
+  const canChangeSelectedStatus =
+    selectedIssue &&
+    !isArchived &&
+    (isAdmin ||
+      (selectedIssue.assigned_to === currentUser?.id &&
+        (!CLOSED_STATUSES.has(selectedIssue.status) ||
+          selectedIssue.reporter_id === currentUser?.id)));
+  const selectableStatuses =
+    selectedIssue &&
+    CLOSED_STATUSES.has(selectedIssue.status) &&
+    !isAdmin &&
+    selectedIssue.reporter_id !== currentUser?.id
+      ? STATUS_OPTIONS.filter((opt) => CLOSED_STATUSES.has(opt))
+      : STATUS_OPTIONS;
 
   return (
     <section>
@@ -520,7 +530,7 @@ export default function ProjectIssuesPage() {
                         handleUpdateIssue(selectedIssue.id, { status: e.target.value })
                       }
                     >
-                      {STATUS_OPTIONS.map((opt) => (
+                      {selectableStatuses.map((opt) => (
                         <option key={opt} value={opt}>
                           {opt}
                         </option>

@@ -16,6 +16,7 @@ const TYPE_META = {
   TASK_STATUS_CHANGED: { label: "Status changed", tone: "blue" },
   ISSUE_RAISED: { label: "Issue raised", tone: "red" },
   ISSUE_ASSIGNED: { label: "Issue assigned", tone: "red" },
+  ISSUE_STATUS_CHANGED: { label: "Issue status", tone: "blue" },
   COMMENT_MENTION: { label: "Mention", tone: "green" },
 };
 
