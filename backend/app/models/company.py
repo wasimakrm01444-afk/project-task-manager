@@ -16,6 +16,9 @@ class Company(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
+    brand_color: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    logo_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    logo_content_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -24,3 +27,7 @@ class Company(Base):
 
     employees: Mapped[list["Employee"]] = relationship(back_populates="company")
     projects: Mapped[list["Project"]] = relationship(back_populates="company")
+
+    @property
+    def has_logo(self) -> bool:
+        return bool(self.logo_key)

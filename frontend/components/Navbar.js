@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../lib/api";
+import { getReadableTextColor, isValidHexColor } from "../lib/color";
 import styles from "./Navbar.module.css";
 
 const POLL_INTERVAL_MS = 30000;
@@ -99,7 +100,7 @@ const NAV_ITEMS = [
   { href: "/projects", label: "Projects", icon: "projects", adminOnly: false, superAdminOnly: false },
   { href: "/progress", label: "Progress", icon: "progress", adminOnly: true, superAdminOnly: false },
   { href: "/employees", label: "Employees", icon: "employees", adminOnly: true, superAdminOnly: false },
-  { href: "/companies", label: "Companies", icon: "companies", adminOnly: true, superAdminOnly: true },
+  { href: "/companies", label: "Companies", icon: "companies", adminOnly: true, superAdminOnly: false },
 ];
 
 export default function Navbar({ user }) {
@@ -108,6 +109,8 @@ export default function Navbar({ user }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [theme, setTheme] = useState("light");
+  const [logoVersion, setLogoVersion] = useState(0);
 
   const mustChange = Boolean(user?.must_change_password);
   const userId = user?.id;
@@ -126,6 +129,30 @@ export default function Navbar({ user }) {
       // Keep the previous badge value if a background refresh fails.
     }
   }, [userId, mustChange]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem("ptm-theme");
+      const next = saved === "dark" ? "dark" : "light";
+      setTheme(next);
+      document.documentElement.dataset.theme = next;
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleBrandRefresh = () => setLogoVersion((v) => v + 1);
+    window.addEventListener("branding:refresh", handleBrandRefresh);
+    return () => window.removeEventListener("branding:refresh", handleBrandRefresh);
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("ptm-theme", next);
+      document.documentElement.dataset.theme = next;
+    }
+  }
 
   useEffect(() => {
     loadUnreadCount();
@@ -178,25 +205,42 @@ export default function Navbar({ user }) {
     ? "Admin"
     : user?.role || "Employee";
 
+  const brandBg = isValidHexColor(user?.company_brand_color)
+    ? user.company_brand_color
+    : null;
+  const brandFg = brandBg ? getReadableTextColor(brandBg) : null;
+  const brandHeaderStyle = brandBg
+    ? { backgroundColor: brandBg, color: brandFg, borderBottomColor: "rgba(0,0,0,0.12)" }
+    : undefined;
+  const activeStyle = brandBg
+    ? { backgroundColor: brandBg, color: brandFg, borderLeftColor: brandFg }
+    : undefined;
+
   return (
     <>
-      <div className={styles.mobileBar}>
+      <div className={styles.mobileBar} style={brandHeaderStyle}>
         <button
           type="button"
           className={styles.menuBtn}
+          style={brandFg ? { color: brandFg, borderColor: brandFg } : undefined}
           onClick={() => setMobileOpen((v) => !v)}
           aria-expanded={mobileOpen}
           aria-label="Toggle navigation menu"
         >
           <NavIcon name="menu" />
         </button>
-        <Link href="/" className={styles.mobileBrand}>
-          Project &amp; Task Manager
+        <Link
+          href="/"
+          className={styles.mobileBrand}
+          style={brandFg ? { color: brandFg } : undefined}
+        >
+          {user?.company_name || "Project & Task Manager"}
         </Link>
         {!mustChange && (
           <Link
             href="/notifications"
             className={styles.mobileBell}
+            style={brandFg ? { color: brandFg } : undefined}
             aria-label={
               unreadCount > 0
                 ? `Notifications (${unreadCount} unread)`
@@ -222,34 +266,58 @@ export default function Navbar({ user }) {
       )}
 
       <aside className={`${styles.sidebar} ${mobileOpen ? styles.sidebarOpen : ""}`}>
-        <div className={styles.brandBlock}>
-          <Link href="/" className={styles.brand}>
-            Project &amp; Task Manager
-          </Link>
-          {user?.company_name && (
-            <div className={styles.companyLabel}>{user.company_name}</div>
+        <div className={styles.brandBlock} style={brandHeaderStyle}>
+          {user?.company_has_logo && (
+            <img
+              src={`/api/companies/${user.company_id}/logo?v=${logoVersion}`}
+              alt={`${user.company_name || "Company"} logo`}
+              className={styles.brandLogo}
+            />
           )}
+          <div className={styles.brandTextWrap}>
+            <Link
+              href="/"
+              className={styles.brand}
+              style={brandFg ? { color: brandFg } : undefined}
+            >
+              Project &amp; Task Manager
+            </Link>
+            {user?.company_name && (
+              <div
+                className={styles.companyLabel}
+                style={brandFg ? { color: brandFg, opacity: 0.85 } : undefined}
+              >
+                {user.company_name}
+              </div>
+            )}
+          </div>
         </div>
 
         <nav className={styles.nav} aria-label="Main navigation">
           <div className={styles.navSectionLabel}>Workspace</div>
-          {visibleItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`${styles.link} ${isActive(item.href) ? styles.active : ""}`}
-            >
-              <span className={styles.icon}>
-                <NavIcon name={item.icon} />
-              </span>
-              <span>{item.label}</span>
-            </Link>
-          ))}
+          {visibleItems.map((item) => {
+            const active = isActive(item.href);
+            const label = item.href === "/companies" && !user?.is_super_admin ? "Branding" : item.label;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`${styles.link} ${active ? styles.active : ""}`}
+                style={active ? activeStyle : undefined}
+              >
+                <span className={styles.icon}>
+                  <NavIcon name={item.icon} />
+                </span>
+                <span>{label}</span>
+              </Link>
+            );
+          })}
 
           {!mustChange && (
             <Link
               href="/notifications"
               className={`${styles.link} ${isActive("/notifications") ? styles.active : ""}`}
+              style={isActive("/notifications") ? activeStyle : undefined}
             >
               <span className={styles.icon}>
                 <NavIcon name="bell" />
@@ -266,6 +334,14 @@ export default function Navbar({ user }) {
 
         {user && (
           <div className={styles.footer}>
+            <button
+              type="button"
+              className={styles.themeBtn}
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+            >
+              {theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            </button>
             <div className={styles.userBox}>
               <div className={styles.userName}>{user.name}</div>
               <div className={styles.userRole}>{roleLabel}</div>

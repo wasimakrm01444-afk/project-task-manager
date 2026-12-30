@@ -21,8 +21,26 @@
 }
 
 .brandBlock {
-  padding: 20px 18px 16px;
+  padding: 16px 14px;
   border-bottom: 1px solid #243b5e;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brandLogo {
+  width: 34px;
+  height: 34px;
+  border-radius: 5px;
+  object-fit: contain;
+  background: #ffffff;
+  flex-shrink: 0;
+  padding: 2px;
+}
+
+.brandTextWrap {
+  min-width: 0;
+  flex: 1;
 }
 
 .brand {
@@ -76,6 +94,7 @@
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .link:hover {
@@ -170,6 +189,23 @@
 .footerLinkActive {
   background: #1e3152;
   color: #ffffff;
+}
+
+.themeBtn {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #334155;
+  border-radius: 5px;
+  background: #1e3152;
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.themeBtn:hover {
+  background: #2b446e;
 }
 
 .logoutBtn {

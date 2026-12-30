@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.exceptions import BusinessValidationError, PayloadTooLargeError
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+MAX_LOGO_BYTES = 2 * 1024 * 1024  # 2 MB
 _CHUNK_SIZE = 1024 * 1024  # 1 MB
 
 
@@ -26,6 +27,40 @@ def detect_allowed_file_type(data: bytes) -> tuple[str, str]:
     raise BusinessValidationError(
         "Unsupported file type. Only PNG, JPEG, GIF, WEBP images and PDF files are allowed."
     )
+
+
+def detect_allowed_logo_type(data: bytes) -> tuple[str, str]:
+    """Inspect real file magic bytes for company logos (PNG, JPEG, WEBP only)."""
+    if len(data) >= 8 and data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png", ".png"
+    if len(data) >= 3 and data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg", ".jpg"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp", ".webp"
+    raise BusinessValidationError(
+        "Unsupported logo format. Only PNG, JPEG, and WEBP images are allowed."
+    )
+
+
+async def read_validated_logo_upload(upload: UploadFile) -> tuple[bytes, str, str]:
+    """Read company logo upload with strict 2 MB cap and magic-byte validation."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(_CHUNK_SIZE)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_LOGO_BYTES:
+            raise PayloadTooLargeError("Logo exceeds the maximum allowed size of 2 MB.")
+        chunks.append(chunk)
+
+    data = b"".join(chunks)
+    if not data:
+        raise BusinessValidationError("Uploaded logo file is empty.")
+
+    content_type, ext = detect_allowed_logo_type(data)
+    return data, content_type, ext
 
 
 def sanitize_filename(raw_name: str | None, fallback_ext: str) -> str:

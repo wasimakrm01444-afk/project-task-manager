@@ -84,6 +84,8 @@ class EmployeeResponse(BaseModel):
     id: int
     company_id: int
     company_name: str = ""
+    company_brand_color: str | None = None
+    company_has_logo: bool = False
     name: str
     username: str
     email: str

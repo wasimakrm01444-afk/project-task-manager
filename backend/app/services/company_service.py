@@ -1,17 +1,40 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
+from app.core.uploads import delete_upload_file, save_upload_bytes
 from app.models.company import Company
 from app.models.employee import Employee
 from app.repositories.company_repository import CompanyRepository
-from app.schemas.company import CompanyCreate, CompanyUpdate
+from app.schemas.company import CompanyBrandingUpdate, CompanyCreate, CompanyUpdate
 
 
 class CompanyService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.repo = CompanyRepository(db)
+
+    def _get_scoped_company_for_read(
+        self,
+        company_id: int,
+        current_user: Employee,
+    ) -> Company:
+        company = self.get_company(company_id)
+        if not current_user.is_super_admin and company.id != current_user.company_id:
+            raise NotFoundError(f"Company with id {company_id} not found.")
+        return company
+
+    def _get_scoped_company_for_branding(
+        self,
+        company_id: int,
+        current_user: Employee,
+    ) -> Company:
+        if not current_user.is_admin:
+            raise ForbiddenError("Only administrators can manage company branding.")
+        company = self.get_company(company_id)
+        if not current_user.is_super_admin and company.id != current_user.company_id:
+            raise NotFoundError(f"Company with id {company_id} not found.")
+        return company
 
     def list_companies(self, current_user: Employee) -> list[Company]:
         """Super Admin sees all companies; everyone else sees only their own."""
@@ -56,3 +79,56 @@ class CompanyService:
 
         self.db.refresh(company)
         return company
+
+    def update_branding(
+        self,
+        company_id: int,
+        data: CompanyBrandingUpdate,
+        current_user: Employee,
+    ) -> Company:
+        company = self._get_scoped_company_for_branding(company_id, current_user)
+        company.brand_color = data.brand_color
+        self.db.commit()
+        self.db.refresh(company)
+        return company
+
+    def upload_logo(
+        self,
+        company_id: int,
+        *,
+        data: bytes,
+        content_type: str,
+        ext: str,
+        current_user: Employee,
+    ) -> Company:
+        company = self._get_scoped_company_for_branding(company_id, current_user)
+        old_key = company.logo_key
+        new_key = save_upload_bytes(data, ext)
+        company.logo_key = new_key
+        company.logo_content_type = content_type
+        try:
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            delete_upload_file(new_key)
+            raise
+
+        if old_key and old_key != new_key:
+            delete_upload_file(old_key)
+        self.db.refresh(company)
+        return company
+
+    def get_logo(self, company_id: int, current_user: Employee) -> Company:
+        company = self._get_scoped_company_for_read(company_id, current_user)
+        if not company.logo_key or not company.logo_content_type:
+            raise NotFoundError("Company logo not found.")
+        return company
+
+    def delete_logo(self, company_id: int, current_user: Employee) -> None:
+        company = self._get_scoped_company_for_branding(company_id, current_user)
+        old_key = company.logo_key
+        company.logo_key = None
+        company.logo_content_type = None
+        self.db.commit()
+        if old_key:
+            delete_upload_file(old_key)

@@ -61,3 +61,11 @@ class Employee(Base):
     @property
     def company_name(self) -> str:
         return self.company.name if self.company is not None else ""
+
+    @property
+    def company_brand_color(self) -> str | None:
+        return self.company.brand_color if self.company is not None else None
+
+    @property
+    def company_has_logo(self) -> bool:
+        return bool(self.company.logo_key) if self.company is not None else False

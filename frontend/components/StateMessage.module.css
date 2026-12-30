@@ -1,33 +1,64 @@
 .box {
-  background: #ffffff;
-  border: 1px solid #d5dce4;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 32px 24px;
+  padding: 28px 24px;
   text-align: center;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .loading {
-  background: #f8fafc;
-  border-left: 3px solid #2563eb;
+  text-align: left;
+  border-left: 3px solid var(--accent);
+}
+
+.skeletonWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.skeletonLine {
+  height: 12px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+}
+
+.skeletonWide {
+  width: 72%;
+}
+
+.skeletonMid {
+  width: 52%;
+}
+
+.skeletonShort {
+  width: 34%;
+}
+
+.loadingText {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 .error {
-  background: #fef2f2;
-  border-color: #fca5a5;
-  border-left: 3px solid #b91c1c;
-  color: #991b1b;
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  border-left: 3px solid var(--danger);
+  color: var(--danger);
 }
 
 .title {
   margin: 0 0 6px;
   font-size: 14px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .error .title {
-  color: #991b1b;
+  color: var(--danger);
 }
 
 .message {
@@ -37,4 +68,11 @@
 
 .message:last-child {
   margin-bottom: 0;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }

@@ -39,6 +39,8 @@ export default function AuthShell({ children }) {
             prev &&
             prev.id === me.id &&
             prev.company_id === me.company_id &&
+            prev.company_brand_color === me.company_brand_color &&
+            prev.company_has_logo === me.company_has_logo &&
             prev.is_admin === me.is_admin &&
             prev.is_super_admin === me.is_super_admin &&
             prev.must_change_password === me.must_change_password &&
