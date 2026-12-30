@@ -77,6 +77,7 @@ project-task-manager/
 │   │   ├── projects/page.js         # Projects list & create (/projects)
 │   │   ├── projects/[id]/page.js    # Project detail & task table (/projects/[id])
 │   │   ├── projects/[id]/board/page.js # Per-project Kanban board (/projects/[id]/board)
+│   │   ├── projects/[id]/issues/page.js # Per-project issue tracker (/projects/[id]/issues)
 │   │   ├── progress/page.js         # Weekly/Monthly progress charts (/progress)
 │   │   ├── employees/page.js        # Employees list & add (/employees)
 │   │   ├── layout.js                # Shared root layout using AuthShell
@@ -276,6 +277,18 @@ All notification endpoints scope strictly to the signed-in user (`get_current_us
 - Only project members and company admins (or Super Admin) can upload and download attachments; non-members receive `403`, other companies receive `404`.
 - Files are validated by real magic bytes (PNG, JPEG, GIF, WEBP, PDF) and capped at **10 MB**, stored in the `uploads_data` Docker volume under random UUID keys.
 - Only the uploader or a company admin can delete an attachment. Archived projects are read-only (`409`).
+
+### Issues (`/projects/[id]/issues`)
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/projects/{project_id}/issues` | List issues for a project (optional `?status=`, `?severity=`). |
+| `POST` | `/api/projects/{project_id}/issues` | **Members & company admins.** Raise an issue (optionally linked to a task in the same project). |
+| `GET` | `/api/issues/{issue_id}` | Issue detail including comments and activity history (`404` other company). |
+| `PATCH` | `/api/issues/{issue_id}` | **Admin:** assign (`assigned_to`) or edit details. **Assignee or admin:** change status (`Open`, `In Progress`, `Resolved`, `Closed`). Reopening from `Resolved`/`Closed` requires reporter or admin. |
+| `POST` | `/api/issues/{issue_id}/reopen` | **Reporter or admin.** Reopen a `Resolved` or `Closed` issue back to `Open` (`409` if already active or archived). |
+| `POST` | `/api/issues/{issue_id}/comments` | **Members & company admins.** Post a comment; `@username` mentions notify matching same-company employees. |
+
+> Notifications are created in the same transaction on issue raised, assigned, status changed/reopened, and `@username` mention (never for the actor, never across companies). Archived projects are read-only (`409`).
 
 ### Tasks
 | Method | Path | Description |

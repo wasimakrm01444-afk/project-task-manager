@@ -65,6 +65,20 @@ class EmployeeRepository(BaseRepository[Employee]):
         )
         return list(self.db.scalars(stmt).all())
 
+    def list_by_usernames_in_company(
+        self,
+        company_id: int,
+        usernames: list[str],
+    ) -> list[Employee]:
+        if not usernames:
+            return []
+        lowered = [u.lower() for u in usernames]
+        stmt = select(Employee).where(
+            Employee.company_id == company_id,
+            func.lower(Employee.username).in_(lowered),
+        )
+        return list(self.db.scalars(stmt).all())
+
     def update_password(
         self,
         employee: Employee,

@@ -7,6 +7,7 @@ from app.api.routes import (
     companies,
     dashboard,
     employees,
+    issues,
     notifications,
     progress,
     projects,
@@ -90,4 +91,5 @@ app.include_router(progress.router, prefix="/api")
 app.include_router(employees.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
 app.include_router(attachments.router, prefix="/api")
+app.include_router(issues.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")

@@ -323,6 +323,9 @@ export default function ProjectsPage() {
                       <Link href={`/projects/${project.id}/board`} className="btn btnSmall">
                         Board
                       </Link>
+                      <Link href={`/projects/${project.id}/issues`} className="btn btnSmall">
+                        Issues
+                      </Link>
                       {isAdmin && showArchived && (
                         <button
                           type="button"

@@ -455,6 +455,9 @@ export default function ProjectBoardPage() {
             >
               Board
             </Link>
+            <Link href={`/projects/${projectId}/issues`} className={styles.viewTab}>
+              Issues
+            </Link>
           </div>
         </div>
       </div>

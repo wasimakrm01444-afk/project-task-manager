@@ -496,6 +496,9 @@ export default function ProjectDetailPage() {
             <Link href={`/projects/${projectId}/board`} className={styles.viewTab}>
               Board
             </Link>
+            <Link href={`/projects/${projectId}/issues`} className={styles.viewTab}>
+              Issues
+            </Link>
           </div>
         </div>
         {isAdmin && !isArchived && !showTaskForm && (

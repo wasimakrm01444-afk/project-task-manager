@@ -35,4 +35,33 @@ class NotificationType(str, Enum):
     TASK_STATUS_CHANGED = "TASK_STATUS_CHANGED"
     ISSUE_RAISED = "ISSUE_RAISED"
     ISSUE_ASSIGNED = "ISSUE_ASSIGNED"
+    ISSUE_STATUS_CHANGED = "ISSUE_STATUS_CHANGED"
     COMMENT_MENTION = "COMMENT_MENTION"
+
+
+class IssueSeverity(str, Enum):
+    """Allowed severity levels for an issue."""
+
+    CRITICAL = "Critical"
+    HIGH = "High"
+    MEDIUM = "Medium"
+    LOW = "Low"
+
+
+class IssueStatus(str, Enum):
+    """Allowed status values for an issue."""
+
+    OPEN = "Open"
+    IN_PROGRESS = "In Progress"
+    RESOLVED = "Resolved"
+    CLOSED = "Closed"
+
+
+class IssueActivityAction(str, Enum):
+    """Allowed action types recorded in issue_activities."""
+
+    CREATED = "CREATED"
+    ASSIGNED = "ASSIGNED"
+    STATUS_CHANGED = "STATUS_CHANGED"
+    REOPENED = "REOPENED"
+    COMMENTED = "COMMENTED"

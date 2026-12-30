@@ -206,6 +206,33 @@ class NotificationService:
             project_id=project.id,
         )
 
+    def notify_issue_status_changed(
+        self,
+        *,
+        project: Project,
+        actor: Employee,
+        recipients: Iterable[Employee],
+        issue_title: str,
+        old_status: str,
+        new_status: str,
+        task_id: int | None = None,
+    ) -> list[Notification]:
+        if old_status == new_status:
+            return []
+        message = (
+            f'{actor.name} changed status of issue "{issue_title}" in {project.name} '
+            f"from {old_status} to {new_status}."
+        )
+        return self._create_for_recipients(
+            recipients,
+            company_id=project.company_id,
+            actor=actor,
+            notification_type=NotificationType.ISSUE_STATUS_CHANGED,
+            message=message,
+            task_id=task_id,
+            project_id=project.id,
+        )
+
     def notify_comment_mention(
         self,
         *,
