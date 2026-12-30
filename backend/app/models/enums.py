@@ -24,3 +24,14 @@ class TaskActivityAction(str, Enum):
     CREATED = "CREATED"
     REASSIGNED = "REASSIGNED"
     STATUS_CHANGED = "STATUS_CHANGED"
+
+
+class NotificationType(str, Enum):
+    """Allowed notification types stored in notifications."""
+
+    TASK_ASSIGNED = "TASK_ASSIGNED"
+    TASK_REASSIGNED = "TASK_REASSIGNED"
+    TASK_STATUS_CHANGED = "TASK_STATUS_CHANGED"
+    ISSUE_RAISED = "ISSUE_RAISED"
+    ISSUE_ASSIGNED = "ISSUE_ASSIGNED"
+    COMMENT_MENTION = "COMMENT_MENTION"

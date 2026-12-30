@@ -82,6 +82,40 @@
   padding-right: 4px;
 }
 
+.bellLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  color: #e2e8f0;
+  text-decoration: none;
+}
+
+.bellLink:hover {
+  background: #243b5e;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.unreadBadge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
 .userArea :global(.btn) {
   background: transparent;
   color: #ffffff;

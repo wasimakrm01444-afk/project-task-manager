@@ -53,6 +53,18 @@ class EmployeeRepository(BaseRepository[Employee]):
             stmt = stmt.where(Employee.company_id == company_id)
         return list(self.db.scalars(stmt).all())
 
+    def list_admins_in_company(self, company_id: int) -> list[Employee]:
+        """Return all admin accounts belonging to the given company."""
+        stmt = (
+            select(Employee)
+            .where(
+                Employee.company_id == company_id,
+                Employee.is_admin.is_(True),
+            )
+            .order_by(Employee.id.asc())
+        )
+        return list(self.db.scalars(stmt).all())
+
     def update_password(
         self,
         employee: Employee,

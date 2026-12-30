@@ -18,6 +18,7 @@ from app.repositories.employee_repository import EmployeeRepository
 from app.repositories.project_repository import ProjectRepository
 from app.repositories.task_repository import SortOrder, TaskRepository, TaskSortBy
 from app.schemas.task import TaskCreate, TaskResponse, TaskUpdate
+from app.services.notification_service import NotificationService
 
 
 class TaskService:
@@ -26,6 +27,7 @@ class TaskService:
         self.repo = TaskRepository(db)
         self.project_repo = ProjectRepository(db)
         self.employee_repo = EmployeeRepository(db)
+        self.notification_service = NotificationService(db)
 
     def _to_response(self, task: Task, today: date | None = None) -> TaskResponse:
         return TaskResponse(
@@ -51,7 +53,7 @@ class TaskService:
             raise NotFoundError(f"Project with id {project_id} not found.")
         return project
 
-    def _ensure_assignable_employee(self, employee_id: int, project: Project) -> None:
+    def _ensure_assignable_employee(self, employee_id: int, project: Project) -> Employee:
         employee = self.employee_repo.get_by_id(employee_id)
         if employee is None:
             raise NotFoundError(f"Employee with id {employee_id} not found.")
@@ -61,6 +63,7 @@ class TaskService:
             raise BusinessValidationError(
                 "Employee does not belong to this project's company."
             )
+        return employee
 
     def _validate_due_date_not_past(self, due_date: date | None, today: date) -> None:
         if due_date is not None and due_date < today:
@@ -151,8 +154,9 @@ class TaskService:
         current_user: Employee | None = None,
     ) -> TaskResponse:
         project = self._get_scoped_project(data.project_id, current_user)
+        assignee: Employee | None = None
         if data.assigned_to is not None:
-            self._ensure_assignable_employee(data.assigned_to, project)
+            assignee = self._ensure_assignable_employee(data.assigned_to, project)
 
         today = get_today_ist()
         self._validate_due_date_not_past(data.due_date, today)
@@ -168,6 +172,17 @@ class TaskService:
             completed_at=datetime.now(timezone.utc) if data.status == TaskStatus.COMPLETED else None,
         )
         self.repo.add(task)
+        self.db.flush()  # Assigns task.id inside the same transaction for notifications.
+
+        if assignee is not None and current_user is not None:
+            self.notification_service.notify_task_assigned(
+                task=task,
+                project=project,
+                actor=current_user,
+                new_assignee=assignee,
+                reassigned=False,
+            )
+
         self.db.commit()
         self.db.refresh(task)
         return self._to_response(task, today=today)
@@ -196,13 +211,15 @@ class TaskService:
                     "Only admins can edit task details or assignments."
                 )
 
+        new_assignee: Employee | None = None
         if "assigned_to" in changes and changes["assigned_to"] is not None:
-            self._ensure_assignable_employee(changes["assigned_to"], project)
+            new_assignee = self._ensure_assignable_employee(changes["assigned_to"], project)
 
         # Only reject a past due_date when it is newly set or changed.
         if "due_date" in changes and changes["due_date"] != task.due_date:
             self._validate_due_date_not_past(changes["due_date"], today)
 
+        previous_assigned_to = task.assigned_to
         previous_status = task.status
         for field_name in ("assigned_to", "title", "description", "status", "priority", "due_date"):
             if field_name in changes:
@@ -213,6 +230,29 @@ class TaskService:
                 task.completed_at = datetime.now(timezone.utc)
             elif previous_status == TaskStatus.COMPLETED:
                 task.completed_at = None
+
+        if current_user is not None:
+            if (
+                "assigned_to" in changes
+                and task.assigned_to != previous_assigned_to
+                and new_assignee is not None
+            ):
+                self.notification_service.notify_task_assigned(
+                    task=task,
+                    project=project,
+                    actor=current_user,
+                    new_assignee=new_assignee,
+                    reassigned=(previous_assigned_to is not None),
+                )
+
+            if "status" in changes and task.status != previous_status:
+                self.notification_service.notify_task_status_changed(
+                    task=task,
+                    project=project,
+                    actor=current_user,
+                    old_status=previous_status,
+                    new_status=task.status,
+                )
 
         self.db.commit()
         self.db.refresh(task)

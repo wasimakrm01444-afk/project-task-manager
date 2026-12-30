@@ -1,0 +1,108 @@
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.filterGroup {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.itemCard {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-left: 4px solid #cbd5e1;
+}
+
+.unreadCard {
+  border-left-color: #2563eb;
+  background: #f8fbff;
+}
+
+.itemMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.unreadDot {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.timestamp {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.message {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #0f172a;
+  line-height: 1.45;
+}
+
+.linkRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.taskLink {
+  font-weight: 500;
+}
+
+.actor {
+  color: #64748b;
+}
+
+.itemAction {
+  flex-shrink: 0;
+}
+
+.readText {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.pageInfo {
+  font-size: 13px;
+  color: #475569;
+}
+
+@media (max-width: 640px) {
+  .itemCard {
+    flex-direction: column;
+    gap: 10px;
+  }
+}

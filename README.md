@@ -71,6 +71,8 @@ project-task-manager/
 │   ├── app/
 │   │   ├── login/page.js            # Sign-in page (/login)
 │   │   ├── change-password/page.js  # Change password page (/change-password)
+│   │   ├── notifications/page.js    # User notification history (/notifications)
+│   │   ├── companies/page.js        # Super Admin company management (/companies)
 │   │   ├── page.js                  # Admin dashboard / My dashboard (/)
 │   │   ├── projects/page.js         # Projects list & create (/projects)
 │   │   ├── projects/[id]/page.js    # Project detail & task table (/projects/[id])
@@ -206,6 +208,18 @@ Swagger UI is available at `http://127.0.0.1:8000/docs` (localhost only; use an 
 | `POST` | `/api/auth/change-password` | Change password for any logged-in user (`current_password`, `new_password`, `confirm_password`, min 8 chars). Clears `must_change_password`, increments `token_version` to end old sessions, and issues a fresh cookie. |
 
 > All endpoints below require a valid session cookie and return **`401 Unauthorized`** without one.
+
+### Notifications
+All notification endpoints scope strictly to the signed-in user (`get_current_user`); user IDs are never taken from the request.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/notifications` | Paginated notification history (`unread_only`, `page`, `page_size`). Returns `{ items, total, unread_count, page, page_size, total_pages }`. |
+| `GET` | `/api/notifications/unread-count` | Returns `{ unread_count }` for the top-bar bell badge. |
+| `PATCH` | `/api/notifications/{notification_id}/read` | Mark one notification as read (`404` if missing or owned by another user). |
+| `POST` | `/api/notifications/read-all` | Mark all unread notifications for the signed-in user as read. |
+
+> Task assignment, reassignment, and status changes create notifications in the **same transaction**, only when a value actually changes, never for the actor, and only within the same company. Reusable `NotificationService` helpers are prepared for future Issues and Comments modules.
 
 ### Dashboard
 | Method | Path | Description |
