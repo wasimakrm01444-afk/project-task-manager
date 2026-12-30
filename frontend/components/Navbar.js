@@ -70,6 +70,25 @@ function NavIcon({ name }) {
       </svg>
     );
   }
+  if (name === "workload") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="4" width="5" height="16" rx="1" />
+        <rect x="10" y="4" width="5" height="11" rx="1" />
+        <rect x="17" y="4" width="4" height="14" rx="1" />
+      </svg>
+    );
+  }
+  if (name === "calendar") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M16 3v4" />
+        <path d="M8 3v4" />
+        <path d="M3 10h18" />
+      </svg>
+    );
+  }
   if (name === "bell") {
     return (
       <svg {...common}>
@@ -98,6 +117,8 @@ function NavIcon({ name }) {
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: "dashboard", adminOnly: false, superAdminOnly: false },
   { href: "/projects", label: "Projects", icon: "projects", adminOnly: false, superAdminOnly: false },
+  { href: "/calendar", label: "Calendar", icon: "calendar", adminOnly: false, superAdminOnly: false },
+  { href: "/workload", label: "Workload", icon: "workload", adminOnly: true, superAdminOnly: false },
   { href: "/progress", label: "Progress", icon: "progress", adminOnly: true, superAdminOnly: false },
   { href: "/employees", label: "Employees", icon: "employees", adminOnly: true, superAdminOnly: false },
   { href: "/companies", label: "Companies", icon: "companies", adminOnly: true, superAdminOnly: false },

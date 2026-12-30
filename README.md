@@ -290,6 +290,15 @@ All notification endpoints scope strictly to the signed-in user (`get_current_us
 
 > Notifications are created in the same transaction on issue raised, assigned, status changed/reopened, and `@username` mention (never for the actor, never across companies). Archived projects are read-only (`409`).
 
+### Branding, Search & Manager Views
+- **Company branding:** `PATCH /api/companies/{id}/branding` (`#RRGGBB` hex validated), `POST /api/companies/{id}/logo` (PNG, JPEG, WEBP up to 2 MB, verified by magic bytes), `GET /api/companies/{id}/logo`, `DELETE /api/companies/{id}/logo`. Super Admin manages any company; Company Admin manages their own (`404` other company, `403` employee). Sidebar shows logo and brand color with automatic readable contrast text.
+- **Light & dark mode:** Sidebar toggle persisted in `localStorage`.
+- **Global search (`Ctrl+K`):** `GET /api/search?q=...` searches projects, tasks, and issues within the caller's company scope (Super Admin: all).
+- **Project health & progress:** Computed dynamically on `GET /api/projects` and `GET /api/projects/{id}` — `Delayed` if >25% of open tasks are overdue, `At risk` if any open task is overdue, otherwise `On track`.
+- **Workload board (`/workload`):** Admin-only (`GET /api/workload`) showing open tasks per employee and `Unassigned`; drag-and-drop reassigns via `PATCH /api/tasks/{id}` with notifications.
+- **Calendar (`/calendar`):** `GET /api/calendar?month=YYYY-MM` shows active tasks by due date; employees see only their own.
+- **Clickable dashboard/charts, task side panel, move undo:** Dashboard cards, employee rows, and Progress pie legend link to `/tasks?...` (with `?overdue=true` filter). Clicking a task title opens the side panel with inline editing and task attachments. Moving a task shows an Undo toast.
+
 ### Tasks
 | Method | Path | Description |
 | --- | --- | --- |

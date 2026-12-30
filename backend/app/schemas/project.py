@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -56,5 +57,11 @@ class ProjectResponse(BaseModel):
     archived_by: int | None = None
     archived_by_name: str | None = None
     is_archived: bool = False
+    total_tasks: int = 0
+    completed_tasks: int = 0
+    open_tasks: int = 0
+    overdue_tasks: int = 0
+    progress_percent: int = 0
+    health: Literal["On track", "At risk", "Delayed"] = "On track"
     created_at: datetime
     updated_at: datetime

@@ -13,6 +13,7 @@ from app.api.routes import (
     projects,
     search,
     tasks,
+    views,
 )
 from app.core.exceptions import (
     BusinessValidationError,
@@ -94,4 +95,5 @@ app.include_router(projects.router, prefix="/api")
 app.include_router(attachments.router, prefix="/api")
 app.include_router(issues.router, prefix="/api")
 app.include_router(search.router, prefix="/api")
+app.include_router(views.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")

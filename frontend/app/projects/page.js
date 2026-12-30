@@ -292,7 +292,10 @@ export default function ProjectsPage() {
                     <th>Archived By</th>
                   </>
                 ) : (
-                  <th className={styles.dateCol}>Updated</th>
+                  <>
+                    <th>Health &amp; Progress</th>
+                    <th className={styles.dateCol}>Updated</th>
+                  </>
                 )}
                 <th className={styles.actionCol}>Action</th>
               </tr>
@@ -313,7 +316,39 @@ export default function ProjectsPage() {
                       <td>{project.archived_by_name || "-"}</td>
                     </>
                   ) : (
-                    <td className={styles.dateCol}>{formatDate(project.updated_at)}</td>
+                    <>
+                      <td className={styles.healthCol}>
+                        <div className={styles.healthTop}>
+                          <span
+                            className={`${styles.healthBadge} ${
+                              project.health === "Delayed"
+                                ? styles.healthDelayed
+                                : project.health === "At risk"
+                                ? styles.healthRisk
+                                : styles.healthOk
+                            }`}
+                          >
+                            {project.health || "On track"}
+                          </span>
+                          <span className={styles.progressPct}>
+                            {project.progress_percent || 0}%
+                          </span>
+                        </div>
+                        <div
+                          className={styles.progressTrack}
+                          role="progressbar"
+                          aria-valuenow={project.progress_percent || 0}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        >
+                          <div
+                            className={styles.progressFill}
+                            style={{ width: `${project.progress_percent || 0}%` }}
+                          />
+                        </div>
+                      </td>
+                      <td className={styles.dateCol}>{formatDate(project.updated_at)}</td>
+                    </>
                   )}
                   <td className={styles.actionCol}>
                     <div className={styles.actionBtns}>
