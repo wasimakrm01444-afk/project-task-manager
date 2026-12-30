@@ -17,9 +17,10 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   overflow: hidden;
   background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .weekday {
@@ -81,18 +82,18 @@
 }
 
 .pillOpen {
-  background: #dbeafe;
-  color: #1e40af;
+  background: var(--pill-open-bg);
+  color: var(--pill-open-fg);
 }
 
 .pillDone {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .pillOverdue {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .mobileList {

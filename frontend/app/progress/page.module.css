@@ -6,11 +6,11 @@
 }
 
 .chartCard {
-  border-left: 5px solid #2563eb;
+  border-left: 5px solid var(--accent);
 }
 
 .pieCard {
-  border-left: 5px solid #14213d;
+  border-left: 5px solid var(--violet);
   display: flex;
   flex-direction: column;
 }
@@ -35,7 +35,7 @@
 }
 
 .pieEmptyText {
-  fill: #475569;
+  fill: var(--text-muted);
   font-size: 16px;
   font-weight: 600;
 }
@@ -50,9 +50,9 @@
 .pieTotal {
   font-size: 13px;
   font-weight: 700;
-  color: #14213d;
+  color: var(--navy);
   padding-bottom: 6px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border);
 }
 
 .pieLegendRow {
@@ -61,7 +61,7 @@
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
-  color: #334155;
+  color: var(--text-main);
 }
 
 .pieLegendLeft {
@@ -72,7 +72,7 @@
 
 .pieLegendRight {
   white-space: nowrap;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .chartHeader {
@@ -93,7 +93,7 @@
   flex-wrap: wrap;
   gap: 14px;
   font-size: 13px;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .legendItem {
@@ -106,43 +106,44 @@
   display: inline-block;
   width: 12px;
   height: 12px;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 
 .createdSwatch {
-  background: #2563eb;
+  background: var(--accent);
 }
 
 .completedSwatch {
-  background: #16a34a;
+  background: var(--completed);
 }
 
 .toggleGroup {
   display: inline-flex;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
   overflow: hidden;
+  background: var(--bg-surface);
 }
 
 .toggleBtn {
   padding: 7px 14px;
   border: none;
-  background: #ffffff;
-  color: #1e293b;
+  background: transparent;
+  color: var(--text-main);
   font-weight: 600;
   cursor: pointer;
 }
 
 .toggleBtn + .toggleBtn {
-  border-left: 1px solid #94a3b8;
+  border-left: 1px solid var(--border);
 }
 
 .toggleBtn:hover:not(.toggleActive) {
-  background: #f1f5f9;
+  background: var(--bg-subtle);
 }
 
 .toggleActive {
-  background: #14213d;
+  background: var(--brand-gradient);
   color: #ffffff;
 }
 
@@ -150,10 +151,10 @@
   margin: 0;
   padding: 28px 16px;
   text-align: center;
-  color: #475569;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
 .chartScroll {
@@ -168,7 +169,7 @@
   gap: 12px;
   min-width: 520px;
   padding: 22px 10px 8px;
-  border-bottom: 2px solid #94a3b8;
+  border-bottom: 2px solid var(--border-strong);
 }
 
 .bucket {
@@ -199,26 +200,26 @@
 .barValue {
   font-size: 12px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .bar {
   width: 22px;
-  border-radius: 3px 3px 0 0;
+  border-radius: 4px 4px 0 0;
 }
 
 .createdBar {
-  background: #2563eb;
+  background: var(--brand-gradient);
 }
 
 .completedBar {
-  background: #16a34a;
+  background: var(--completed);
 }
 
 .bucketLabel {
   font-size: 12px;
   font-weight: 600;
-  color: #475569;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -228,11 +229,11 @@
 
 .personName {
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .unassigned {
-  color: #475569;
+  color: var(--text-muted);
   font-style: italic;
 }
 
@@ -248,16 +249,17 @@
 
 .progressTrack {
   flex: 1;
-  height: 12px;
-  background: #e2e8f0;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
+  height: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
   overflow: hidden;
 }
 
 .progressFill {
   height: 100%;
-  background: #16a34a;
+  background: var(--completed);
+  border-radius: 999px;
 }
 
 .progressText {
@@ -265,7 +267,7 @@
   text-align: right;
   font-size: 13px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .numCol {
@@ -275,7 +277,7 @@
 }
 
 .overdueNum {
-  color: #b91c1c;
+  color: var(--danger);
 }
 
 @media (max-width: 900px) {

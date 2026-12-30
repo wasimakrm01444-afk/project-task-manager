@@ -83,7 +83,7 @@ function StatusPieChart({ statusCounts }) {
         >
           {total === 0 ? (
             <>
-              <circle cx={cx} cy={cy} r={radius} fill="#e2e8f0" stroke="#cbd5e1" strokeWidth="2" />
+              <circle cx={cx} cy={cy} r={radius} fill="var(--bg-subtle)" stroke="var(--border-strong)" strokeWidth="2" />
               <text x={cx} y={cy + 5} textAnchor="middle" className={styles.pieEmptyText}>
                 0 tasks
               </text>
@@ -96,7 +96,7 @@ function StatusPieChart({ statusCounts }) {
                 key={slice.key}
                 d={describeSlice(cx, cy, radius, slice.startAngle, slice.endAngle)}
                 fill={slice.color}
-                stroke="#ffffff"
+                stroke="var(--bg-surface)"
                 strokeWidth="2"
               />
             ))

@@ -39,7 +39,7 @@ export default function CompaniesPage() {
       setCompanies(data);
       const drafts = {};
       data.forEach((c) => {
-        drafts[c.id] = c.brand_color || "#14213d";
+        drafts[c.id] = c.brand_color || "#2a0f5e";
       });
       setBrandColorDraft(drafts);
     } catch (err) {
@@ -263,8 +263,8 @@ export default function CompaniesPage() {
       ) : (
         <div className={styles.brandList}>
           {companies.map((company) => {
-            const draftColor = brandColorDraft[company.id] || "#14213d";
-            const previewBg = isValidHexColor(draftColor) ? draftColor : "#14213d";
+            const draftColor = brandColorDraft[company.id] || "#2a0f5e";
+            const previewBg = isValidHexColor(draftColor) ? draftColor : "#2a0f5e";
             const previewFg = getReadableTextColor(previewBg);
             return (
               <div key={company.id} className="card">
@@ -344,7 +344,7 @@ export default function CompaniesPage() {
                         id={`brand-color-${company.id}`}
                         type="color"
                         className={styles.colorPicker}
-                        value={isValidHexColor(draftColor) ? draftColor : "#14213d"}
+                        value={isValidHexColor(draftColor) ? draftColor : "#2a0f5e"}
                         onChange={(e) =>
                           setBrandColorDraft((prev) => ({
                             ...prev,

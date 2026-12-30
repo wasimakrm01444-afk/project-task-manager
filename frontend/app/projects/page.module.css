@@ -1,6 +1,6 @@
 .formCard {
   margin-bottom: 24px;
-  border-left: 4px solid #2563eb;
+  border-left: 4px solid var(--accent);
 }
 
 .formGrid {
@@ -11,17 +11,17 @@
 
 .projectName {
   font-weight: 600;
-  color: #1d4ed8;
+  color: var(--accent);
 }
 
 .description {
-  color: #334155;
+  color: var(--text-muted);
 }
 
 .dateCol {
   width: 140px;
   white-space: nowrap;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .actionCol {
@@ -38,10 +38,10 @@
 
 .viewTabs {
   display: inline-flex;
-  border: 1px solid #94a3b8;
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 
 .viewTab {
@@ -50,20 +50,20 @@
   background: transparent;
   font-size: 13px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text-main);
   cursor: pointer;
 }
 
 .viewTab + .viewTab {
-  border-left: 1px solid #94a3b8;
+  border-left: 1px solid var(--border);
 }
 
 .viewTab:hover:not(.viewTabActive) {
-  background: #f1f5f9;
+  background: var(--bg-subtle);
 }
 
 .viewTabActive {
-  background: #14213d;
+  background: var(--brand-gradient);
   color: #ffffff;
 }
 
@@ -81,26 +81,26 @@
 
 .healthBadge {
   display: inline-block;
-  padding: 2px 7px;
-  border-radius: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .healthOk {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .healthRisk {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .healthDelayed {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .progressPct {
@@ -112,14 +112,15 @@
 .progressTrack {
   width: 100%;
   height: 7px;
-  border-radius: 4px;
+  border-radius: 999px;
   background: var(--bg-subtle);
   overflow: hidden;
 }
 
 .progressFill {
   height: 100%;
-  background: #16a34a;
+  background: var(--completed);
+  border-radius: 999px;
 }
 
 @media (max-width: 720px) {

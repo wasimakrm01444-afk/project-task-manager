@@ -3,17 +3,17 @@
 }
 
 .card {
-  border-left: 4px solid #2563eb;
+  border-left: 4px solid var(--accent);
 }
 
 .notice {
   margin: 0 0 14px;
   padding: 10px 12px;
-  border: 1px solid #fcd34d;
-  border-left: 4px solid #d97706;
-  border-radius: 6px;
-  background: #fffbeb;
-  color: #92400e;
+  border: 1px solid var(--warning-border);
+  border-left: 4px solid var(--in-progress);
+  border-radius: 7px;
+  background: var(--warning-soft-bg);
+  color: var(--warning);
   font-size: 13px;
   font-weight: 500;
 }
@@ -21,11 +21,11 @@
 .success {
   margin: 0 0 14px;
   padding: 10px 12px;
-  border: 1px solid #86efac;
-  border-left: 4px solid #16a34a;
-  border-radius: 6px;
-  background: #dcfce7;
-  color: #166534;
+  border: 1px solid var(--success-border);
+  border-left: 4px solid var(--completed);
+  border-radius: 7px;
+  background: var(--success-bg);
+  color: var(--success);
   font-size: 13px;
   font-weight: 500;
 }

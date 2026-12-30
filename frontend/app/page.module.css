@@ -8,14 +8,15 @@
 .statCard {
   background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-left: 3px solid #2563eb;
-  border-radius: 6px;
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
   padding: 15px 18px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   color: var(--text-main);
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
 }
 
 .statLink {
@@ -38,31 +39,32 @@
   gap: 10px;
   padding: 10px 14px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: 6px;
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
   background: var(--bg-surface);
   color: var(--text-main);
+  box-shadow: var(--shadow-card);
   font-size: 13px;
 }
 
 .totalCard {
-  border-left-color: #2563eb;
+  border-left-color: var(--accent);
 }
 
 .todoCard {
-  border-left-color: #64748b;
+  border-left-color: var(--todo);
 }
 
 .progressCard {
-  border-left-color: #d97706;
+  border-left-color: var(--in-progress);
 }
 
 .reviewCard {
-  border-left-color: #7c3aed;
+  border-left-color: var(--review);
 }
 
 .completedCard {
-  border-left-color: #16a34a;
+  border-left-color: var(--completed);
 }
 
 .overdueBorder {
@@ -70,13 +72,13 @@
 }
 
 .overdueCard {
-  border-color: #fca5a5;
+  border-color: var(--danger-border);
   border-left-color: #dc2626;
-  background: #fef2f2;
+  background: var(--danger-bg);
 }
 
 .dueSoonCard {
-  border-left-color: #d97706;
+  border-left-color: var(--in-progress);
 }
 
 .statLabel {
@@ -84,22 +86,22 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .statValue {
   font-size: 26px;
   font-weight: 700;
   line-height: 1.15;
-  color: #0f172a;
+  color: var(--navy);
 }
 
 .overdueValue {
-  color: #b91c1c;
+  color: var(--danger);
 }
 
 .dueSoonValue {
-  color: #b45309;
+  color: var(--warning);
 }
 
 .quickLinks {
@@ -111,32 +113,32 @@
 
 .viewTabs {
   display: inline-flex;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 
 .viewTab {
-  padding: 6px 14px;
+  padding: 6px 15px;
   border: none;
   background: transparent;
   font-size: 13px;
   font-weight: 600;
-  color: #334155;
+  color: var(--text-main);
   cursor: pointer;
 }
 
 .viewTab + .viewTab {
-  border-left: 1px solid #cbd5e1;
+  border-left: 1px solid var(--border);
 }
 
 .viewTab:hover:not(.viewTabActive) {
-  background: #f1f5f9;
+  background: var(--bg-subtle);
 }
 
 .viewTabActive {
-  background: #14213d;
+  background: var(--brand-gradient);
   color: #ffffff;
 }
 
@@ -147,11 +149,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid #fca5a5;
-  border-left: 3px solid #b91c1c;
-  border-radius: 6px;
-  background: #fef2f2;
-  color: #b91c1c;
+  border: 1px solid var(--danger-border);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--danger-bg);
+  color: var(--danger);
   font-size: 13px;
   font-weight: 500;
 }
@@ -170,10 +172,10 @@
 }
 
 .column {
-  background: #eef2f6;
-  border: 1px solid #d5dce4;
-  border-top: 3px solid #64748b;
-  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--todo);
+  border-radius: var(--radius);
   padding: 10px;
   min-height: 220px;
   display: flex;
@@ -181,24 +183,24 @@
 }
 
 .colTodo {
-  border-top-color: #64748b;
+  border-top-color: var(--todo);
 }
 
 .colInProgress {
-  border-top-color: #d97706;
+  border-top-color: var(--in-progress);
 }
 
 .colReview {
-  border-top-color: #7c3aed;
+  border-top-color: var(--review);
 }
 
 .colCompleted {
-  border-top-color: #16a34a;
+  border-top-color: var(--completed);
 }
 
 .columnDragOver {
-  background: #e0ecff;
-  border-color: #2563eb;
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .columnHeader {
@@ -213,15 +215,16 @@
   margin: 0;
   font-size: 13px;
   font-weight: 700;
-  color: #14213d;
+  color: var(--navy);
 }
 
 .columnCount {
   min-width: 22px;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
-  background: #dce3ec;
-  color: #1e293b;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-main);
   font-size: 11px;
   font-weight: 700;
   text-align: center;
@@ -238,21 +241,23 @@
   padding: 22px 10px;
   text-align: center;
   font-size: 12px;
-  color: #64748b;
-  border: 1px dashed #94a3b8;
-  border-radius: 5px;
-  background: #f8fafc;
+  color: var(--text-muted);
+  border: 1px dashed var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-surface);
 }
 
 .boardCard {
-  background: #ffffff;
-  border: 1px solid #d5dce4;
-  border-radius: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   padding: 11px 12px;
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 7px;
   cursor: grab;
+  transition: border-color 0.15s ease;
 }
 
 .boardCard:active {
@@ -260,13 +265,13 @@
 }
 
 .boardCard:hover {
-  border-color: #60a5fa;
+  border-color: var(--accent);
 }
 
 .boardCardDragging {
   opacity: 0.45;
   border-style: dashed;
-  border-color: #2563eb;
+  border-color: var(--accent);
 }
 
 .boardCardSaving {
@@ -283,13 +288,14 @@
 .cardTitle {
   font-size: 13px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-main);
   line-height: 1.35;
   word-break: break-word;
 }
 
 .dragGrip {
-  color: #94a3b8;
+  color: var(--text-muted);
+  opacity: 0.65;
   font-size: 12px;
   line-height: 1;
   user-select: none;
@@ -301,7 +307,7 @@
 .cardProject {
   font-size: 12px;
   font-weight: 600;
-  color: #2563eb;
+  color: var(--accent);
 }
 
 .cardMeta {
@@ -312,17 +318,17 @@
 
 .cardDue {
   font-size: 12px;
-  color: #475569;
+  color: var(--text-muted);
 }
 
 .dueOverdue {
-  color: #b91c1c;
+  color: var(--danger);
   font-weight: 600;
 }
 
 .cardStatusWrap {
   padding-top: 6px;
-  border-top: 1px solid #e5e9f0;
+  border-top: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -334,7 +340,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .cardStatusSelect {
@@ -351,12 +357,12 @@
 
 .taskTitle {
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-main);
 }
 
 .dueCol {
   white-space: nowrap;
-  color: #1e293b;
+  color: var(--text-main);
 }
 
 .badgeWrap {
@@ -376,7 +382,7 @@
 }
 
 .unassigned {
-  color: #475569;
+  color: var(--text-muted);
   font-style: italic;
 }
 

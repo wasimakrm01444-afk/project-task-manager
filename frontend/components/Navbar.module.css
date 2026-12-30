@@ -12,8 +12,8 @@
   left: 0;
   bottom: 0;
   width: 240px;
-  background: #14213d;
-  border-right: 1px solid #0f172a;
+  background: #2a0f5e;
+  border-right: 1px solid #1e0a45;
   display: flex;
   flex-direction: column;
   z-index: 50;
@@ -22,7 +22,7 @@
 
 .brandBlock {
   padding: 16px 14px;
-  border-bottom: 1px solid #243b5e;
+  border-bottom: 1px solid #431887;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -31,7 +31,7 @@
 .brandLogo {
   width: 34px;
   height: 34px;
-  border-radius: 5px;
+  border-radius: 6px;
   object-fit: contain;
   background: #ffffff;
   flex-shrink: 0;
@@ -53,14 +53,14 @@
 }
 
 .brand:hover {
-  color: #bfdbfe;
+  color: #f5d0fe;
   text-decoration: none;
 }
 
 .companyLabel {
   margin-top: 4px;
   font-size: 12px;
-  color: #94a3b8;
+  color: #d8c8f5;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -71,7 +71,7 @@
   padding: 14px 10px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .navSectionLabel {
@@ -80,17 +80,17 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #94a3b8;
+  color: #c4b0e8;
 }
 
 .searchBtn {
   width: 100%;
   margin-bottom: 12px;
   padding: 7px 10px;
-  border: 1px solid #334155;
-  border-radius: 5px;
-  background: #0f1a2e;
-  color: #cbd5e1;
+  border: 1px solid #4c238f;
+  border-radius: 999px;
+  background: #1f0a47;
+  color: #e9d8fd;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -100,28 +100,28 @@
 }
 
 .searchBtn:hover {
-  background: #1e3152;
-  border-color: #64748b;
+  background: #3b1778;
+  border-color: #a855f7;
   color: #ffffff;
 }
 
 .kbd {
-  padding: 1px 5px;
-  border: 1px solid #475569;
-  border-radius: 3px;
+  padding: 1px 6px;
+  border: 1px solid #6b3ab8;
+  border-radius: 999px;
   font-size: 10px;
   font-family: inherit;
-  color: #94a3b8;
+  color: #d8c8f5;
 }
 
 .link {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 10px;
-  border-radius: 5px;
+  padding: 9px 12px;
+  border-radius: 999px;
   border-left: 3px solid transparent;
-  color: #cbd5e1;
+  color: #e2d4f8;
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
@@ -129,20 +129,20 @@
 }
 
 .link:hover {
-  background: #1e3152;
+  background: #3c1879;
   color: #ffffff;
   text-decoration: none;
 }
 
 .active {
-  background: #1e3a8a;
-  border-left-color: #60a5fa;
+  background: linear-gradient(135deg, #2a0f5e 0%, #d01aa8 100%);
+  border-left-color: #f5d0fe;
   color: #ffffff;
   font-weight: 600;
 }
 
 .active:hover {
-  background: #1e3a8a;
+  background: linear-gradient(135deg, #2a0f5e 0%, #d01aa8 100%);
   color: #ffffff;
 }
 
@@ -172,7 +172,7 @@
 
 .footer {
   padding: 12px 10px 14px;
-  border-top: 1px solid #243b5e;
+  border-top: 1px solid #431887;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -185,7 +185,7 @@
 .userName {
   font-size: 13px;
   font-weight: 600;
-  color: #f8fafc;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -193,7 +193,7 @@
 
 .userRole {
   font-size: 11px;
-  color: #94a3b8;
+  color: #c4b0e8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -203,32 +203,33 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 10px;
-  border-radius: 5px;
-  color: #cbd5e1;
+  padding: 7px 12px;
+  border-radius: 999px;
+  color: #e2d4f8;
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .footerLink:hover {
-  background: #1e3152;
+  background: #3c1879;
   color: #ffffff;
   text-decoration: none;
 }
 
 .footerLinkActive {
-  background: #1e3152;
+  background: linear-gradient(135deg, #2a0f5e 0%, #d01aa8 100%);
   color: #ffffff;
 }
 
 .themeBtn {
   width: 100%;
-  padding: 6px 10px;
-  border: 1px solid #334155;
-  border-radius: 5px;
-  background: #1e3152;
-  color: #f1f5f9;
+  padding: 6px 12px;
+  border: 1px solid #53279c;
+  border-radius: 999px;
+  background: #3b1778;
+  color: #f8f5ff;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -236,26 +237,27 @@
 }
 
 .themeBtn:hover {
-  background: #2b446e;
+  background: #4d2099;
 }
 
 .logoutBtn {
   width: 100%;
   margin-top: 2px;
-  padding: 7px 10px;
-  border: 1px solid #475569;
-  border-radius: 5px;
+  padding: 7px 12px;
+  border: 1px solid #6b3ab8;
+  border-radius: 999px;
   background: transparent;
-  color: #f8fafc;
+  color: #f8f5ff;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   text-align: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .logoutBtn:hover:not(:disabled) {
-  background: #1e3152;
-  border-color: #94a3b8;
+  background: #3c1879;
+  border-color: #d8c8f5;
 }
 
 .logoutBtn:disabled {
@@ -272,9 +274,9 @@
     align-items: center;
     gap: 12px;
     padding: 0 12px;
-    height: 52px;
-    background: #14213d;
-    border-bottom: 1px solid #0f172a;
+    height: 54px;
+    background: #2a0f5e;
+    border-bottom: 1px solid #1e0a45;
   }
 
   .menuBtn {
@@ -283,10 +285,10 @@
     justify-content: center;
     width: 34px;
     height: 34px;
-    border: 1px solid #475569;
-    border-radius: 5px;
+    border: 1px solid #6b3ab8;
+    border-radius: 999px;
     background: transparent;
-    color: #f8fafc;
+    color: #f8f5ff;
     cursor: pointer;
   }
 
@@ -308,8 +310,8 @@
     justify-content: center;
     width: 34px;
     height: 34px;
-    border-radius: 5px;
-    color: #f8fafc;
+    border-radius: 999px;
+    color: #f8f5ff;
     text-decoration: none;
   }
 
@@ -333,7 +335,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.5);
+    background: rgba(19, 11, 36, 0.55);
     z-index: 45;
   }
 
