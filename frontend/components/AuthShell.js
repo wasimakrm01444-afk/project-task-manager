@@ -116,50 +116,62 @@ export default function AuthShell({ children }) {
   }, [isLoginPage, user, pathname, router]);
 
   if (isLoginPage) {
-    return <main className="pageContainer">{children}</main>;
+    return <main className="authContainer">{children}</main>;
   }
 
   if (checking) {
     return (
-      <main className="pageContainer">
-        <StateMessage kind="loading" message="Checking session..." />
+      <main className="authContainer">
+        <div style={{ width: "100%", maxWidth: 420 }}>
+          <StateMessage kind="loading" message="Checking session..." />
+        </div>
       </main>
     );
   }
 
   if (error) {
     return (
-      <main className="pageContainer">
-        <StateMessage
-          kind="error"
-          title="Unable to verify session"
-          message={error}
-          onRetry={() => checkSession({ showLoading: true })}
-        />
+      <main className="authContainer">
+        <div style={{ width: "100%", maxWidth: 460 }}>
+          <StateMessage
+            kind="error"
+            title="Unable to verify session"
+            message={error}
+            onRetry={() => checkSession({ showLoading: true })}
+          />
+        </div>
       </main>
     );
   }
 
   if (!user) {
     return (
-      <main className="pageContainer">
-        <StateMessage kind="loading" message="Redirecting to sign in..." />
+      <main className="authContainer">
+        <div style={{ width: "100%", maxWidth: 420 }}>
+          <StateMessage kind="loading" message="Redirecting to sign in..." />
+        </div>
       </main>
     );
   }
 
   if (user.must_change_password && pathname !== "/change-password") {
     return (
-      <main className="pageContainer">
-        <StateMessage kind="loading" message="Redirecting to change password..." />
+      <main className="authContainer">
+        <div style={{ width: "100%", maxWidth: 420 }}>
+          <StateMessage kind="loading" message="Redirecting to change password..." />
+        </div>
       </main>
     );
   }
 
   return (
     <AuthContext.Provider value={user}>
-      <Navbar user={user} />
-      <main className="pageContainer">{children}</main>
+      <div className="appShell">
+        <Navbar user={user} />
+        <div className="appContent">
+          <main className="pageContainer">{children}</main>
+        </div>
+      </div>
     </AuthContext.Provider>
   );
 }

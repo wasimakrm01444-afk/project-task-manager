@@ -22,11 +22,13 @@
 }
 
 .actionCol {
-  width: 170px;
+  width: 1%;
   white-space: nowrap;
 }
 
 .btnGroup {
-  display: flex;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useCurrentUser } from "../components/AuthShell";
 import Badge from "../components/Badge";
@@ -8,6 +8,42 @@ import StateMessage from "../components/StateMessage";
 import { apiRequest, formatDate } from "../lib/api";
 import { STATUS_OPTIONS, formatStatus, priorityTone } from "../lib/status";
 import styles from "./page.module.css";
+
+function columnAccentClass(status) {
+  if (status === "Todo") return styles.colTodo;
+  if (status === "In Progress") return styles.colInProgress;
+  if (status === "Review") return styles.colReview;
+  return styles.colCompleted;
+}
+
+function notifyBellRefresh() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("notifications:refresh"));
+  }
+}
+
+function recomputeCounts(tasks) {
+  let todo = 0;
+  let inProgress = 0;
+  let review = 0;
+  let completed = 0;
+  let overdue = 0;
+  let dueSoon = 0;
+  for (const t of tasks) {
+    if (t.status === "Completed") completed += 1;
+    else if (t.status === "Review") review += 1;
+    else if (t.status === "In Progress") inProgress += 1;
+    else todo += 1;
+    if (t.is_overdue && t.status !== "Completed") overdue += 1;
+    if (t.is_due_soon && t.status !== "Completed") dueSoon += 1;
+  }
+  return {
+    total_tasks: tasks.length,
+    status_counts: { todo, in_progress: inProgress, review, completed },
+    overdue_tasks: overdue,
+    due_soon_tasks: dueSoon,
+  };
+}
 
 function AdminDashboard({ isSuperAdmin }) {
   const [summary, setSummary] = useState(null);
@@ -92,6 +128,7 @@ function AdminDashboard({ isSuperAdmin }) {
             <select
               aria-label="Filter dashboard by company"
               className="select"
+              style={{ width: "auto", minWidth: 180 }}
               value={filterCompanyId}
               onChange={(e) => setFilterCompanyId(e.target.value)}
             >
@@ -203,9 +240,17 @@ function EmployeeDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [viewMode, setViewMode] = useState("board");
 
-  const loadMyDashboard = useCallback(async () => {
-    setLoading(true);
+  const [draggedTaskId, setDraggedTaskId] = useState(null);
+  const [dropColumn, setDropColumn] = useState(null);
+  const [movingIds, setMovingIds] = useState(() => new Set());
+  const draggedTaskIdRef = useRef(null);
+
+  const loadMyDashboard = useCallback(async ({ showLoading = true } = {}) => {
+    if (showLoading) {
+      setLoading(true);
+    }
     setError("");
     try {
       const result = await apiRequest("/dashboard/me");
@@ -213,24 +258,116 @@ function EmployeeDashboard() {
     } catch (err) {
       setError(err.message || "Could not load your dashboard.");
     } finally {
-      setLoading(false);
+      if (showLoading) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadMyDashboard();
+    loadMyDashboard({ showLoading: true });
   }, [loadMyDashboard]);
 
-  async function handleStatusChange(taskId, nextStatus) {
-    setActionError("");
-    try {
-      await apiRequest(`/tasks/${taskId}`, {
-        method: "PATCH",
-        body: { status: nextStatus },
+  const tasks = data?.tasks || [];
+
+  const columns = useMemo(() => {
+    const grouped = {};
+    STATUS_OPTIONS.forEach((s) => {
+      grouped[s] = [];
+    });
+    tasks.forEach((task) => {
+      if (grouped[task.status]) {
+        grouped[task.status].push(task);
+      }
+    });
+    return grouped;
+  }, [tasks]);
+
+  const moveMyTask = useCallback(
+    async (task, nextStatus) => {
+      if (!task || task.status === nextStatus || movingIds.has(task.id)) return;
+      const snapshot = data;
+      const nextTasks = tasks.map((t) =>
+        t.id === task.id ? { ...t, status: nextStatus } : t
+      );
+
+      setActionError("");
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...recomputeCounts(nextTasks),
+              tasks: nextTasks,
+            }
+          : prev
+      );
+      setMovingIds((prev) => {
+        const next = new Set(prev);
+        next.add(task.id);
+        return next;
       });
-      await loadMyDashboard();
-    } catch (err) {
-      setActionError(err.message || "Could not update task status.");
+
+      try {
+        await apiRequest(`/tasks/${task.id}/move`, {
+          method: "PATCH",
+          body: { status: nextStatus },
+        });
+        notifyBellRefresh();
+        await loadMyDashboard({ showLoading: false });
+      } catch (err) {
+        setData(snapshot);
+        setActionError(err.message || "Could not move task. The card has been returned.");
+      } finally {
+        setMovingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(task.id);
+          return next;
+        });
+      }
+    },
+    [data, tasks, movingIds, loadMyDashboard]
+  );
+
+  function clearDragState() {
+    draggedTaskIdRef.current = null;
+    setDraggedTaskId(null);
+    setDropColumn(null);
+  }
+
+  function handleDragStart(event, task) {
+    if (movingIds.has(task.id)) {
+      event.preventDefault();
+      return;
+    }
+    draggedTaskIdRef.current = task.id;
+    setDraggedTaskId(task.id);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(task.id));
+  }
+
+  function handleColumnDragOver(event, status) {
+    if (draggedTaskIdRef.current === null) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (dropColumn !== status) {
+      setDropColumn(status);
+    }
+  }
+
+  async function handleColumnDrop(event, status) {
+    event.preventDefault();
+    let taskId = draggedTaskIdRef.current;
+    if (taskId === null) {
+      const parsed = Number(event.dataTransfer.getData("text/plain"));
+      if (Number.isFinite(parsed) && parsed > 0) {
+        taskId = parsed;
+      }
+    }
+    clearDragState();
+    if (taskId === null) return;
+    const task = tasks.find((t) => t.id === taskId);
+    if (task) {
+      await moveMyTask(task, status);
     }
   }
 
@@ -259,24 +396,40 @@ function EmployeeDashboard() {
           kind="error"
           title="Unable to load your dashboard"
           message={error}
-          onRetry={loadMyDashboard}
+          onRetry={() => loadMyDashboard({ showLoading: true })}
         />
       </section>
     );
   }
-
-  const tasks = data?.tasks || [];
 
   return (
     <section>
       <div className="pageHeader">
         <div>
           <h1 className="pageTitle">My dashboard</h1>
-          <p className="pageSubtitle">Summary of tasks assigned to you.</p>
+          <p className="pageSubtitle">Only tasks assigned to you. Drag cards between columns or use the status menu.</p>
         </div>
-        <Link href="/projects" className="btn">
-          Browse projects
-        </Link>
+        <div className={styles.quickLinks}>
+          <div className={styles.viewTabs} role="tablist" aria-label="My tasks view">
+            <button
+              type="button"
+              className={`${styles.viewTab} ${viewMode === "board" ? styles.viewTabActive : ""}`}
+              onClick={() => setViewMode("board")}
+            >
+              Board
+            </button>
+            <button
+              type="button"
+              className={`${styles.viewTab} ${viewMode === "list" ? styles.viewTabActive : ""}`}
+              onClick={() => setViewMode("list")}
+            >
+              List
+            </button>
+          </div>
+          <Link href="/projects" className="btn">
+            Browse projects
+          </Link>
+        </div>
       </div>
 
       <div className={styles.grid}>
@@ -326,7 +479,18 @@ function EmployeeDashboard() {
         </div>
       </div>
 
-      {actionError && <p className="formError" role="alert">{actionError}</p>}
+      {actionError && (
+        <div className={styles.errorBanner} role="alert">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            className="btn btnSmall"
+            onClick={() => setActionError("")}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <h2 className="sectionTitle">My Tasks</h2>
       {tasks.length === 0 ? (
@@ -334,6 +498,110 @@ function EmployeeDashboard() {
           title="No tasks assigned"
           message="Tasks assigned to you will appear here."
         />
+      ) : viewMode === "board" ? (
+        <div className={styles.boardScroll}>
+          <div className={styles.board}>
+            {STATUS_OPTIONS.map((status) => {
+              const colTasks = columns[status] || [];
+              const isOver = dropColumn === status && draggedTaskId !== null;
+              return (
+                <div
+                  key={status}
+                  role="region"
+                  aria-label={`${formatStatus(status)} column`}
+                  data-column-status={status}
+                  className={`${styles.column} ${columnAccentClass(status)} ${
+                    isOver ? styles.columnDragOver : ""
+                  }`}
+                  onDragOver={(e) => handleColumnDragOver(e, status)}
+                  onDrop={(e) => handleColumnDrop(e, status)}
+                >
+                  <div className={styles.columnHeader}>
+                    <h3 className={styles.columnTitle}>{formatStatus(status)}</h3>
+                    <span className={styles.columnCount}>{colTasks.length}</span>
+                  </div>
+                  <div className={styles.columnBody}>
+                    {colTasks.length === 0 ? (
+                      <div className={styles.emptyColumn}>Drop a task here</div>
+                    ) : (
+                      colTasks.map((task) => {
+                        const isDragging = draggedTaskId === task.id;
+                        const isMoving = movingIds.has(task.id);
+                        return (
+                          <article
+                            key={task.id}
+                            data-task-id={task.id}
+                            draggable={!isMoving}
+                            onDragStart={(e) => handleDragStart(e, task)}
+                            onDragEnd={clearDragState}
+                            className={`${styles.boardCard} ${
+                              isDragging ? styles.boardCardDragging : ""
+                            } ${isMoving ? styles.boardCardSaving : ""}`}
+                          >
+                            <div className={styles.cardTop}>
+                              <span className={styles.cardTitle}>{task.title}</span>
+                              <span className={styles.dragGrip} aria-hidden="true">
+                                &#8942;&#8942;
+                              </span>
+                            </div>
+                            <Link
+                              href={`/projects/${task.project_id}/board`}
+                              className={styles.cardProject}
+                            >
+                              {task.project_name}
+                            </Link>
+                            <div className={styles.cardMeta}>
+                              <Badge label={task.priority} tone={priorityTone(task.priority)} />
+                              {task.is_overdue && <Badge label="Overdue" tone="red" />}
+                              {!task.is_overdue && task.is_due_soon && (
+                                <Badge label="Due soon" tone="blue" />
+                              )}
+                            </div>
+                            {task.due_date && (
+                              <div
+                                className={`${styles.cardDue} ${
+                                  task.is_overdue ? styles.dueOverdue : ""
+                                }`}
+                              >
+                                Due: {formatDate(task.due_date)}
+                              </div>
+                            )}
+                            <div
+                              className={styles.cardStatusWrap}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onPointerDown={(e) => e.stopPropagation()}
+                            >
+                              <label
+                                htmlFor={`my-card-status-${task.id}`}
+                                className={styles.cardStatusLabel}
+                              >
+                                Status
+                              </label>
+                              <select
+                                id={`my-card-status-${task.id}`}
+                                aria-label={`Status for ${task.title}`}
+                                className={`select ${styles.cardStatusSelect}`}
+                                value={task.status}
+                                disabled={isMoving}
+                                onChange={(e) => moveMyTask(task, e.target.value)}
+                              >
+                                {STATUS_OPTIONS.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {formatStatus(opt)}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </article>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <div className="tableWrap">
           <table className={`table ${styles.myTasksTable}`}>
@@ -374,7 +642,8 @@ function EmployeeDashboard() {
                       aria-label={`Status for ${task.title}`}
                       className={`select ${styles.inlineSelect}`}
                       value={task.status}
-                      onChange={(e) => handleStatusChange(task.id, e.target.value)}
+                      disabled={movingIds.has(task.id)}
+                      onChange={(e) => moveMyTask(task, e.target.value)}
                     >
                       {STATUS_OPTIONS.map((opt) => (
                         <option key={opt} value={opt}>

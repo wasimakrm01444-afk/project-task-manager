@@ -156,13 +156,14 @@
 }
 
 .actionsCol {
-  min-width: 150px;
+  width: 1%;
   white-space: nowrap;
 }
 
 .rowActions {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
 }
 

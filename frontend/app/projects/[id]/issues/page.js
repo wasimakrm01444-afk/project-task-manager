@@ -495,6 +495,14 @@ export default function ProjectIssuesPage() {
                   <span className={styles.metaLabel}>Reporter</span>
                   <div>{selectedIssue.reporter_name || "-"}</div>
                 </div>
+                {selectedIssue.task_title && (
+                  <div>
+                    <span className={styles.metaLabel}>Linked Task</span>
+                    <div>
+                      <Link href={`/projects/${projectId}`}>{selectedIssue.task_title}</Link>
+                    </div>
+                  </div>
+                )}
                 <div>
                   <span className={styles.metaLabel}>Assignee</span>
                   {isAdmin && !isArchived ? (

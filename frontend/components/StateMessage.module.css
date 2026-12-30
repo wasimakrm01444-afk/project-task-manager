@@ -1,34 +1,38 @@
 .box {
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #d5dce4;
   border-radius: 6px;
-  padding: 28px 20px;
+  padding: 32px 24px;
   text-align: center;
   color: #475569;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .loading {
   background: #f8fafc;
-  border-left: 4px solid #2563eb;
+  border-left: 3px solid #2563eb;
 }
 
 .error {
   background: #fef2f2;
   border-color: #fca5a5;
-  border-left: 4px solid #dc2626;
+  border-left: 3px solid #b91c1c;
   color: #991b1b;
 }
 
 .title {
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  color: inherit;
+  color: #0f172a;
+}
+
+.error .title {
+  color: #991b1b;
 }
 
 .message {
   margin: 0 0 14px;
+  font-size: 13px;
 }
 
 .message:last-child {

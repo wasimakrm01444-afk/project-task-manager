@@ -6,18 +6,18 @@
 
 :root {
   --navy: #14213d;
-  --navy-soft: #243b5e;
-  --bg-page: #e8eef5;
+  --navy-soft: #1e3152;
+  --bg-page: #f4f6f9;
   --bg-surface: #ffffff;
   --bg-subtle: #f1f5f9;
-  --bg-hover: #eff6ff;
-  --border: #cbd5e1;
+  --bg-hover: #f8fafc;
+  --border: #d5dce4;
   --border-strong: #94a3b8;
   --text-main: #0f172a;
   --text-muted: #475569;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
-  --accent-soft: #dbeafe;
+  --accent-soft: #eff6ff;
   --todo: #64748b;
   --in-progress: #d97706;
   --review: #7c3aed;
@@ -25,7 +25,6 @@
   --danger: #b91c1c;
   --danger-bg: #fef2f2;
   --danger-border: #fca5a5;
-  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
   --radius: 6px;
 }
 
@@ -38,6 +37,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 14px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 a {
@@ -57,45 +57,67 @@ textarea {
   font-size: 14px;
 }
 
+/* Application shell with left sidebar on desktop */
+.appShell {
+  min-height: 100vh;
+  display: flex;
+}
+
+.appContent {
+  flex: 1;
+  min-width: 0;
+  margin-left: 240px;
+}
+
 .pageContainer {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 28px 20px 56px;
+  padding: 28px 28px 56px;
+}
+
+.authContainer {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
 }
 
 .pageHeader {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 12px 16px;
+  padding-bottom: 16px;
   margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
 }
 
 .pageTitle {
   margin: 0;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   color: var(--navy);
+  letter-spacing: -0.01em;
 }
 
 .pageSubtitle {
   margin: 4px 0 0;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .card {
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 20px;
-  box-shadow: var(--shadow-card);
+  padding: 18px 20px;
 }
 
 .sectionTitle {
   margin: 0 0 12px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--navy);
 }
@@ -106,35 +128,31 @@ textarea {
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
 }
 
 .table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 520px;
+  min-width: 560px;
 }
 
 .table th,
 .table td {
-  padding: 12px 14px;
+  padding: 11px 14px;
   text-align: left;
-  border-bottom: 1px solid #e2e8f0;
-  vertical-align: top;
+  border-bottom: 1px solid #e5e9f0;
+  vertical-align: middle;
 }
 
 .table th {
-  background: var(--navy-soft);
-  color: #f8fafc;
-  font-size: 12px;
-  font-weight: 600;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-bottom: 2px solid var(--navy);
-}
-
-.table tbody tr:nth-child(even) td {
-  background: #f8fafc;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
 }
 
 .table tbody tr:hover td {
@@ -150,22 +168,27 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 15px;
+  padding: 7px 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-surface);
   color: var(--text-main);
   cursor: pointer;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.3;
+  text-decoration: none;
 }
 
 .btn:hover:not(:disabled) {
   background: var(--bg-subtle);
-  border-color: var(--navy-soft);
+  border-color: #64748b;
+  text-decoration: none;
 }
 
 .btn:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
@@ -192,8 +215,8 @@ textarea {
 }
 
 .btnSmall {
-  padding: 5px 11px;
-  font-size: 13px;
+  padding: 5px 10px;
+  font-size: 12px;
 }
 
 .field {
@@ -204,20 +227,21 @@ textarea {
 }
 
 .field label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--text-main);
+  color: #334155;
 }
 
 .input,
 .select,
 .textarea {
   width: 100%;
-  padding: 8px 11px;
-  border: 1px solid var(--border-strong);
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
   border-radius: var(--radius);
   background: var(--bg-surface);
   color: var(--text-main);
+  font-size: 13px;
 }
 
 .textarea {
@@ -237,7 +261,7 @@ textarea {
   margin: 0 0 14px;
   padding: 10px 12px;
   border: 1px solid var(--danger-border);
-  border-left: 4px solid var(--danger);
+  border-left: 3px solid var(--danger);
   border-radius: var(--radius);
   background: var(--danger-bg);
   color: var(--danger);
@@ -251,16 +275,26 @@ textarea {
   gap: 8px;
 }
 
-@media (max-width: 640px) {
-  .pageContainer {
-    padding: 18px 12px 40px;
+@media (max-width: 860px) {
+  .appShell {
+    flex-direction: column;
   }
 
+  .appContent {
+    margin-left: 0;
+  }
+
+  .pageContainer {
+    padding: 18px 14px 40px;
+  }
+}
+
+@media (max-width: 640px) {
   .card {
-    padding: 16px;
+    padding: 14px 16px;
   }
 
   .pageTitle {
-    font-size: 20px;
+    font-size: 19px;
   }
 }
