@@ -11,4 +11,7 @@
 3. Open a Pull Request into `develop` with summary, implementation details, and test evidence.
 4. Never commit `.env`, passwords, API keys, or tokens.
 
+
 Line added on conflict-demo branch
+
+Line added directly on develop
