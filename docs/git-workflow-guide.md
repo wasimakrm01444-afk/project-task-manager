@@ -15,5 +15,3 @@
 Line added on conflict-demo branch
 
 Line added directly on develop
-
-MISTAKE TO REVERT
